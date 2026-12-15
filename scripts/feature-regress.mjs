@@ -421,7 +421,7 @@ const mkApi = (handler) => {
         /cur\.blank\) \{ new Notice\("当前已是新会话"\)/.test(mainSrc));
     check("首条消息后 blank=false 隐藏 preset；输入框 min-height 46px；引用按钮 margin-left:auto",
         /if \(cs\) cs\.blank = false; this\.renderPresetPicker\(\)/.test(mainSrc) &&
-        /\.dsh-native-input \{ min-height: 46px !important;/.test(st) &&
+        /\.dsh-native-input \{ min-height: 46px;/.test(st) &&
         /\.dsh-native-controls \.dsh-native-refbtn \{[\s\S]{0,120}margin-left: auto;/.test(st));
 }
 
@@ -507,7 +507,7 @@ const mkApi = (handler) => {
     const chipRule = /\.dsh-native-container \.dsh-native-controls \.dsh-chip-btn \{[\s\S]*?\n\}/.exec(st);
     check("hidden effortSelect 不被通用 chip CSS 强行显示（通用规则无 display:inline-flex !important，且有隐藏兜底）",
         !!chipRule && !/display:\s*inline-flex\s*!important/.test(chipRule[0]) &&
-        /\.dsh-chip-btn\[style\*="display: none"\][\s\S]{0,240}display:\s*none\s*!important/.test(st));
+        /\.dsh-chip-btn\[style\*="display: none"\][\s\S]{0,240}display:\s*none/.test(st));
     check("滚动按钮随消息区/输入区尺寸变化重定位，并有 ResizeObserver 清理",
         /new ResizeObserver\(\(\) => this\.updateScrollBottomBtn\(\)\)/.test(mainSrc) &&
         /this\._scrollBtnRO\.observe\(this\.messagesEl\)/.test(mainSrc) &&
@@ -525,10 +525,10 @@ const mkApi = (handler) => {
     const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     const preRule = /\.dsh-native-messages pre \{[\s\S]*?\n\}/.exec(st);
     check("消息内 pre 建立定位上下文，Obsidian copy-code-button 绝对定位到右上角且 hover 才显示",
-        /\.dsh-native-messages pre \{[\s\S]{0,200}position:\s*relative\s*!important/.test(st) &&
-        !!preRule && /white-space:\s*pre\s*!important/.test(preRule[0]) && !/pre-wrap/.test(preRule[0]) &&
-        /\.dsh-native-messages pre > button\.copy-code-button \{[\s\S]{0,260}position:\s*absolute\s*!important/.test(st) &&
-        /top:\s*6px\s*!important/.test(st) &&
+        /\.dsh-native-messages pre \{[\s\S]{0,200}position:\s*relative/.test(st) &&
+        !!preRule && /white-space:\s*pre/.test(preRule[0]) && !/pre-wrap/.test(preRule[0]) &&
+        /\.dsh-native-messages pre > button\.copy-code-button \{[\s\S]{0,260}position:\s*absolute/.test(st) &&
+        /top:\s*6px/.test(st) &&
         /pre:hover > button\.copy-code-button[\s\S]{0,80}opacity:\s*1/.test(st));
     check("回合分叉线按钮与会话列表统一用 Lucide git-fork 图标（无 ⑂ 字符）",
         /setIcon\(fkIcon, "git-fork"\)/.test(mainSrc) &&

@@ -117,9 +117,9 @@
     text-overflow: ellipsis;
 }
 select.dsh-chip-btn { max-width: 220px; }
-.dsh-perm-select { max-width: 160px !important; }
-.dsh-effort-select { max-width: 120px !important; }
-.dsh-preset-select { max-width: 150px !important; }
+.dsh-perm-select { max-width: 160px; }
+.dsh-effort-select { max-width: 120px; }
+.dsh-preset-select { max-width: 150px; }
 .dsh-chip-btn.is-on {
     border-color: var(--interactive-accent);
     background: var(--interactive-accent);
@@ -153,7 +153,8 @@ select.dsh-chip-btn { max-width: 220px; }
 .dsh-native-messages a.internal-link:hover { text-decoration: underline; }
 .dsh-native-messages a.internal-link.is-unresolved {
     color: #d9b156;
-    text-decoration: underline dashed;
+    text-decoration: none;
+    border-bottom: 1px dashed #d9b156;
     opacity: 0.9;
 }
 
@@ -327,7 +328,7 @@ select.dsh-chip-btn { max-width: 220px; }
 /* 状态行 */
 /* 诊断状态行：调试期展示 ws/frames 等诊断信息，正常工作后隐藏（版本号改在设置页展示） */
 .dsh-native-statusline {
-    display: none !important;
+    display: none;
 }
 
 /* 控制条（对齐 VSCode .composer-actions）：透明、无第二条分隔线，chip 自带边框 */
@@ -552,7 +553,7 @@ select.dsh-chip-btn { max-width: 220px; }
 /* 用户消息气泡：对齐 VSCode —— 文本左对齐、右侧留白 12%、信息蓝染色圆角气泡（带蓝边）。
    染色用 color-mix 基于主题强调色，明暗主题都自适应（不硬编码蓝）。 */
 .dsh-msg-user {
-    display: flex !important;
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     margin-left: 12%;
@@ -1628,8 +1629,8 @@ select.dsh-chip-btn { max-width: 220px; }
 }
 .dsh-msg-image { cursor: zoom-in; }
 .dsh-msg-image.is-open {
-    max-width: min(100%, 960px) !important;
-    max-height: 70vh !important;
+    max-width: min(100%, 960px);
+    max-height: 70vh;
     cursor: zoom-out;
 }
 
@@ -1719,8 +1720,8 @@ select.dsh-chip-btn { max-width: 220px; }
     cursor: zoom-in;
 }
 .dsh-native-messages .dsh-msg-image.is-open {
-    max-width: min(100%, 960px) !important;
-    max-height: 70vh !important;
+    max-width: min(100%, 960px);
+    max-height: 70vh;
     cursor: zoom-out;
 }
 .dsh-native-controls { flex-wrap: wrap; row-gap: 4px; }
@@ -1766,7 +1767,7 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 .dsh-native-header-top .dsh-chip-btn { height: 22px; padding: 1px 7px; }
 .dsh-native-header-top select.dsh-chip-btn { height: 22px; padding: 0 4px; max-width: 112px; font-size: 11px; }
 .dsh-native-header-top .dsh-title-btn { gap: 2px; padding: 1px 2px; }
-.dsh-more-btn { font-size: 16px !important; line-height: 1; font-weight: 700; padding-bottom: 5px !important; }
+.dsh-more-btn { font-size: 16px; line-height: 1; font-weight: 700; padding-bottom: 5px; }
 .dsh-preset-slot { min-width: 0; }
 
 /* ==== v0.7.26 流式块 + 回到底部按钮 ==== */
@@ -1850,7 +1851,7 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     text-overflow: ellipsis;
 }
 .dsh-native-controls .dsh-preset-slot { flex: 0 1 auto; margin-left: auto; min-width: 0; }
-.dsh-native-controls .dsh-preset-select { max-width: 104px !important; }
+.dsh-native-controls .dsh-preset-select { max-width: 104px; }
 
 /* ==== v0.7.33 头部去除 Obsidian 默认按钮框（纯文字标题 + 透明图标按钮） ==== */
 .dsh-native-header-top .dsh-title-btn,
@@ -1859,29 +1860,29 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 .dsh-native-header-top .dsh-icon-btn,
 .dsh-native-header-top .dsh-icon-btn:focus,
 .dsh-native-header-top .dsh-icon-btn:active {
-    background: transparent !important;
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-    min-height: 0 !important;
+    background: transparent;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    min-height: 0;
     height: 22px;
     line-height: 22px;
     border-radius: 4px;
     color: var(--text-normal);
     font-weight: 500;
 }
-.dsh-native-header-top .dsh-title-btn { padding: 0 2px !important; }
-.dsh-native-header-top .dsh-icon-btn { padding: 0 !important; }
+.dsh-native-header-top .dsh-title-btn { padding: 0 2px; }
+.dsh-native-header-top .dsh-icon-btn { padding: 0; }
 .dsh-native-header-top .dsh-title-btn:hover,
 .dsh-native-header-top .dsh-icon-btn:hover {
-    background: var(--background-modifier-hover) !important;
+    background: var(--background-modifier-hover);
 }
 .dsh-native-header-top .dsh-title-btn .dsh-chev { color: var(--text-faint); font-size: 11px; }
 
 /* ==== v0.7.34 preset 仅新会话显示在头部 + 引用按钮下放控制条 + 输入框 +20% ==== */
 .dsh-native-header-top .dsh-preset-slot { display: inline-flex; align-items: center; min-width: 0; flex: 0 0 auto; }
-.dsh-native-header-top .dsh-preset-select { max-width: 112px !important; height: 22px; font-size: 11px; padding: 0 4px; }
+.dsh-native-header-top .dsh-preset-select { max-width: 112px; height: 22px; font-size: 11px; padding: 0 4px; }
 .dsh-native-controls .dsh-native-refbtn {
     margin-left: auto;
     flex: 0 0 auto;
@@ -1896,27 +1897,27 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     max-width: none;
 }
 .dsh-native-controls .dsh-native-refbtn:hover { background: var(--background-modifier-hover); }
-.dsh-native-input { min-height: 46px !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+.dsh-native-input { min-height: 46px; padding-top: 10px; padding-bottom: 10px; }
 
 /* ==== v0.7.35 头部纯文字风格统一（高优先级，覆盖主题 button/select 默认样式） ==== */
 .dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn,
 .dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:hover,
 .dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:focus,
 .dsh-native-container .dsh-native-header .dsh-native-header-top select.dsh-preset-select {
-    background: transparent !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-    min-height: 0 !important;
-    height: 22px !important;
-    line-height: 22px !important;
-    padding: 0 2px !important;
+    background: transparent;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    min-height: 0;
+    height: 22px;
+    line-height: 22px;
+    padding: 0 2px;
 }
-.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn { color: var(--text-normal) !important; font-weight: 500; }
-.dsh-native-container .dsh-native-header .dsh-native-header-top select.dsh-preset-select { color: var(--text-muted) !important; font-size: 11px !important; max-width: 112px !important; }
-.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:hover { background: var(--background-modifier-hover) !important; }
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn { color: var(--text-normal); font-weight: 500; }
+.dsh-native-container .dsh-native-header .dsh-native-header-top select.dsh-preset-select { color: var(--text-muted); font-size: 11px; max-width: 112px; }
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:hover { background: var(--background-modifier-hover); }
 
 /* ==== v0.7.42 底部输入区 / 控件条 UI 精修 ==== */
 /* 1) 控制条：轻量胶囊 chip（覆盖主题默认按钮的灰色厚框/渐变），统一高度、字号与 hover */
@@ -1927,91 +1928,89 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 }
 .dsh-native-container .dsh-native-controls .dsh-chip-btn {
     box-sizing: border-box;
-    height: 24px !important;
-    min-height: 24px !important;
-    max-height: 24px !important;
-    padding: 0 10px !important;
-    /* 不写 !important：effortSelect 在无推理级别时用内联 style.display="none" 隐藏，不能被这里顶出来 */
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 10px;
+    /* 不写：effortSelect 在无推理级别时用内联 style.display="none" 隐藏，不能被这里顶出来 */
     display: inline-flex;
     align-items: center;
-    border: none !important;
-    border-radius: 999px !important;
-    background: rgba(128, 128, 128, 0.10) !important;
-    background: color-mix(in srgb, var(--background-modifier-hover) 65%, transparent) !important;
-    box-shadow: none !important;
-    color: var(--text-muted) !important;
-    font-size: 11px !important;
-    font-weight: 500 !important;
-    line-height: 24px !important;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--background-modifier-hover) 65%, transparent);
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 24px;
     letter-spacing: 0.1px;
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
 }
 .dsh-native-container .dsh-native-controls .dsh-chip-btn[style*="display: none"],
 .dsh-native-container .dsh-native-controls .dsh-chip-btn[style*="display:none"] {
-    display: none !important;
+    display: none;
 }
 .dsh-native-container .dsh-native-controls .dsh-chip-btn:hover:not(:disabled) {
-    background: var(--background-modifier-hover) !important;
-    color: var(--text-normal) !important;
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
 }
 .dsh-native-container .dsh-native-controls .dsh-chip-btn:focus-visible {
-    outline: 1px solid var(--interactive-accent) !important;
+    outline: 1px solid var(--interactive-accent);
     outline-offset: 1px;
 }
 .dsh-native-container .dsh-native-controls .dsh-chip-btn:disabled {
-    opacity: 0.5 !important;
+    opacity: 0.5;
     cursor: not-allowed;
 }
 /* 引导（steer）激活态：柔和主色胶囊，替代整块实色 */
 .dsh-native-container .dsh-native-controls .dsh-chip-btn.is-on {
-    background: rgba(88, 101, 242, 0.14) !important;
-    background: color-mix(in srgb, var(--interactive-accent) 16%, transparent) !important;
-    color: var(--text-accent) !important;
+    background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+    color: var(--text-accent);
 }
 
 /* 2) 下拉（权限 / 思考强度）：去原生边框，自带细 chevron，宽度按中文短标签收紧 */
 .dsh-native-container .dsh-native-controls select.dsh-chip-btn {
-    -webkit-appearance: none !important;
-    appearance: none !important;
-    padding: 0 20px 0 10px !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
-    background-repeat: no-repeat !important;
-    background-position: right 7px center !important;
-    background-size: 9px 9px !important;
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 0 20px 0 10px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 7px center;
+    background-size: 9px 9px;
     text-align: left;
     text-align-last: left;
 }
-.dsh-native-container .dsh-native-controls .dsh-perm-select { max-width: 132px !important; }
-.dsh-native-container .dsh-native-controls .dsh-effort-select { max-width: 96px !important; }
+.dsh-native-container .dsh-native-controls .dsh-perm-select { max-width: 132px; }
+.dsh-native-container .dsh-native-controls .dsh-effort-select { max-width: 96px; }
 
 /* 3) 模型按钮：inline-block 让 text-overflow 真正生效（flex 居中裁切会两边一起截断），
  *    放宽到 210px 并在溢出时显示省略号，完整 provider/model 仍在 title 里。 */
 .dsh-native-container .dsh-native-controls .dsh-model-btn {
-    display: inline-block !important;
+    display: inline-block;
     flex: 0 1 auto;
-    min-width: 0 !important;
-    max-width: 210px !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
+    min-width: 0;
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     text-align: left;
-    line-height: 24px !important;
-    color: var(--text-normal) !important;
+    line-height: 24px;
+    color: var(--text-normal);
 }
 
 /* 4) 引用按钮：右侧轻量入口，Lucide 纸夹图标替代 emoji */
 .dsh-native-container .dsh-native-controls .dsh-native-refbtn {
-    margin-left: auto !important;
+    margin-left: auto;
     flex: 0 0 auto;
     gap: 4px;
-    padding: 0 8px !important;
-    background: transparent !important;
-    color: var(--text-muted) !important;
+    padding: 0 8px;
+    background: transparent;
+    color: var(--text-muted);
 }
 .dsh-native-container .dsh-native-controls .dsh-native-refbtn:hover {
-    background: var(--background-modifier-hover) !important;
-    color: var(--text-normal) !important;
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
 }
 .dsh-native-controls .dsh-native-refbtn .dsh-ref-icon {
     display: inline-flex;
@@ -2029,11 +2028,11 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 
 /* 5) 发送按钮：圆形 FAB；空输入时透明淡显，有内容时主色实心，运行中红色停止 */
 .dsh-native-container .dsh-native-inputbar .dsh-native-send {
-    border: none !important;
-    border-radius: 50% !important;
-    box-shadow: none !important;
-    background: var(--interactive-accent) !important;
-    color: var(--text-on-accent) !important;
+    border: none;
+    border-radius: 50%;
+    box-shadow: none;
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
     opacity: 1;
     transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease, filter 120ms ease;
 }
@@ -2041,17 +2040,17 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     filter: brightness(1.1);
 }
 .dsh-native-container .dsh-native-inputbar .dsh-native-send.is-disabled {
-    background: transparent !important;
-    color: var(--text-faint) !important;
-    opacity: 0.55 !important;
-    box-shadow: none !important;
+    background: transparent;
+    color: var(--text-faint);
+    opacity: 0.55;
+    box-shadow: none;
 }
 .dsh-native-container .dsh-native-inputbar .dsh-native-send.is-stop {
-    background: #d92d20 !important;
-    color: #fff !important;
+    background: #d92d20;
+    color: #fff;
 }
 .dsh-native-container .dsh-native-input:focus {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 22%, transparent) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 22%, transparent);
 }
 
 /* 6) 用量行：底部呼吸空间，避免贴边/被裁切 */
@@ -2067,18 +2066,18 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 .dsh-native-container .dsh-scroll-bottom-btn {
     width: 28px;
     height: 28px;
-    padding: 0 !important;
-    border-radius: 50% !important;
-    border: 1px solid var(--background-modifier-border) !important;
-    background: var(--background-primary) !important;
-    color: var(--text-muted) !important;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.10) !important;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--background-modifier-border);
+    background: var(--background-primary);
+    color: var(--text-muted);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.10);
     align-items: center;
     justify-content: center;
 }
 .dsh-native-container .dsh-scroll-bottom-btn:hover {
-    background: var(--background-modifier-hover) !important;
-    color: var(--text-normal) !important;
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
 }
 .dsh-native-container .dsh-scroll-bottom-btn .dsh-scroll-icon {
     display: inline-flex;
@@ -2094,12 +2093,12 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 }
 
 .dsh-native-container .dsh-native-inputbar .dsh-native-send {
-    width: 28px !important;
-    height: 28px !important;
-    right: 10px !important;
-    bottom: 10px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
+    width: 28px;
+    height: 28px;
+    right: 10px;
+    bottom: 10px;
+    padding: 0;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
 }
@@ -2118,35 +2117,35 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 }
 .dsh-native-container .dsh-native-inputbar .dsh-native-send:disabled,
 .dsh-native-container .dsh-native-inputbar .dsh-native-send.is-disabled {
-    background: transparent !important;
-    background-color: transparent !important;
-    color: var(--text-faint) !important;
-    opacity: 0.6 !important;
-    box-shadow: none !important;
+    background: transparent;
+    background-color: transparent;
+    color: var(--text-faint);
+    opacity: 0.6;
+    box-shadow: none;
 }
 .dsh-native-container .dsh-native-inputbar .dsh-native-send.is-stop {
-    background: #d92d20 !important;
-    background-color: #d92d20 !important;
-    color: #fff !important;
-    opacity: 1 !important;
+    background: #d92d20;
+    background-color: #d92d20;
+    color: #fff;
+    opacity: 1;
 }
 
 /* ==== v0.7.45 消息内代码块渲染 + 分叉线图标统一 ==== */
 /* 消息区 Markdown 容器没有 .markdown-rendered 类 → Obsidian 的 pre/copy-code-button 规则不生效，
    导致复制按钮退化成 pre 内静态 inline 灰块压在原文字上。这里在消息作用域内补全。 */
 .dsh-native-messages pre {
-    position: relative !important;
+    position: relative;
     margin: 0.6em 0;
     padding: 10px 12px;
-    background: var(--code-background) !important;
-    border: 1px solid var(--background-modifier-border) !important;
-    border-radius: 8px !important;
+    background: var(--code-background);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
     box-shadow: none;
-    overflow-x: auto !important;
+    overflow-x: auto;
     overflow-y: hidden;
-    white-space: pre !important;
-    overflow-wrap: normal !important;
-    word-break: normal !important;
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
     tab-size: 4;
     font-family: var(--font-monospace, monospace);
     font-size: 12.5px;
@@ -2155,9 +2154,9 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 }
 .dsh-native-messages pre > code {
     display: block;
-    padding: 0 !important;
-    background: transparent !important;
-    border: none !important;
+    padding: 0;
+    background: transparent;
+    border: none;
     color: var(--text-normal);
     font-family: inherit;
     font-size: inherit;
@@ -2167,25 +2166,25 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     word-break: normal;
 }
 .dsh-native-messages pre > button.copy-code-button {
-    position: absolute !important;
-    top: 6px !important;
-    right: 6px !important;
-    bottom: auto !important;
-    left: auto !important;
-    inset-inline-end: 6px !important;
-    margin: 0 !important;
-    padding: 4px !important;
-    width: 24px !important;
-    height: 24px !important;
-    min-height: 0 !important;
-    display: inline-flex !important;
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    bottom: auto;
+    left: auto;
+    inset-inline-end: 6px;
+    margin: 0;
+    padding: 4px;
+    width: 24px;
+    height: 24px;
+    min-height: 0;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--background-modifier-border) !important;
-    border-radius: 6px !important;
-    background: var(--background-primary) !important;
-    box-shadow: none !important;
-    color: var(--text-muted) !important;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 6px;
+    background: var(--background-primary);
+    box-shadow: none;
+    color: var(--text-muted);
     opacity: 0;
     visibility: hidden;
     transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
@@ -2198,12 +2197,12 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     visibility: visible;
 }
 .dsh-native-messages pre > button.copy-code-button:hover {
-    background: var(--background-modifier-hover) !important;
-    color: var(--text-normal) !important;
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
 }
 .dsh-native-messages pre > button.copy-code-button svg {
-    width: 14px !important;
-    height: 14px !important;
+    width: 14px;
+    height: 14px;
     stroke-width: 2;
 }
 
@@ -2213,22 +2212,22 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     align-items: center;
     gap: 4px;
     flex: 0 0 auto;
-    border: none !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: var(--text-faint) !important;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-faint);
     font-size: 11px;
     line-height: 16px;
-    padding: 2px 6px !important;
-    height: auto !important;
-    min-height: 0 !important;
+    padding: 2px 6px;
+    height: auto;
+    min-height: 0;
     border-radius: 6px;
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
 }
 .dsh-native-container .dsh-fork-divider-btn:hover {
-    color: var(--text-normal) !important;
-    background: var(--background-modifier-hover) !important;
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
 }
 .dsh-native-container .dsh-fork-divider-btn .dsh-fork-icon {
     display: inline-flex;

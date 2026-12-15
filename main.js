@@ -592,16 +592,93 @@ function dshUiEsc(s) {
 // 解析失败一律降级为代码块，绝不崩。
 // ====================================================================
 
-// 白名单编译 plot 表达式 f(x)：只允许数学函数与常量，杜绝任意代码执行
+// 白名单编译 plot 表达式 f(x)：手写词法/递归下降解析，只允许数字、x、常量与白名单数学函数。
+// 不做动态代码求值（Obsidian 审核要求可静态分析，也杜绝任何代码执行面）。
+const DSH_EXPR_FUNCS = Object.freeze({
+    sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, log: Math.log, ln: Math.log, abs: Math.abs,
+    floor: Math.floor, ceil: Math.ceil, round: Math.round, min: Math.min, max: Math.max, pow: Math.pow,
+});
+const DSH_EXPR_CONSTS = Object.freeze({ pi: Math.PI, tau: Math.PI * 2, e: Math.E });
 function dshUiCompileExpr(expr) {
     const src = String(expr == null ? "" : expr).trim();
     if (!src || src.length > 200) return null;
-    if (!/^[-+*/%().,\d\sxA-Fa-f]|^(sin|cos|tan|asin|acos|atan|sqrt|cbrt|exp|log|ln|abs|floor|ceil|round|min|max|pow|pi|tau|e|x)/.test(src)) return null;
-    const idents = src.match(/[A-Za-z]+/g) || [];
-    const ALLOWED = new Set(["sin", "cos", "tan", "asin", "acos", "atan", "sqrt", "cbrt", "exp", "log", "ln", "abs", "floor", "ceil", "round", "min", "max", "pow", "pi", "tau", "e", "x"]);
-    for (const id of idents) if (!ALLOWED.has(id)) return null;
+    if (!/^[A-Za-z0-9_+\-*/%(),.\s]+$/.test(src)) return null;
+    let pos = 0;
+    const fail = () => { throw new Error("expr"); };
+    const skip = () => { while (pos < src.length && /\s/.test(src[pos])) pos++; };
+    const peek = () => { skip(); return src[pos]; };
+    const eat = (ch) => { if (peek() === ch) { pos++; return true; } return false; };
+    const expect = (ch) => { if (!eat(ch)) fail(); };
+    const parseNumber = () => {
+        skip();
+        const m = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(src.slice(pos));
+        if (!m) fail();
+        pos += m[0].length;
+        const v = Number(m[0]);
+        return () => v;
+    };
+    const parseIdent = () => {
+        skip();
+        const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(pos));
+        if (!m) fail();
+        pos += m[0].length;
+        const name = m[0];
+        if (eat("(")) {
+            const args = [];
+            if (peek() === ")") { pos++; } else {
+                for (;;) { args.push(parseExpr()); if (eat(")")) break; expect(","); }
+            }
+            const fn = DSH_EXPR_FUNCS[name];
+            if (!fn) fail();
+            if (name === "pow") { if (args.length !== 2) fail(); }
+            else if (name === "min" || name === "max") { if (args.length < 1) fail(); }
+            else if (args.length !== 1) fail();
+            return (x) => fn(...args.map((a) => a(x)));
+        }
+        if (name === "x") return (x) => x;
+        if (Object.prototype.hasOwnProperty.call(DSH_EXPR_CONSTS, name)) { const c = DSH_EXPR_CONSTS[name]; return () => c; }
+        fail();
+    };
+    const parsePrimary = () => {
+        if (eat("(")) { const inner = parseExpr(); expect(")"); return inner; }
+        const c = peek();
+        if (c === undefined) fail();
+        if (/[0-9.]/.test(c)) return parseNumber();
+        if (/[A-Za-z_]/.test(c)) return parseIdent();
+        fail();
+    };
+    const parseUnary = () => {
+        if (eat("+")) return parseUnary();
+        if (eat("-")) { const inner = parseUnary(); return (x) => -inner(x); }
+        return parsePrimary();
+    };
+    const parseTerm = () => {
+        let left = parseUnary();
+        for (;;) {
+            const op = peek();
+            if (op !== "*" && op !== "/" && op !== "%") return left;
+            pos++;
+            const right = parseUnary();
+            const l = left;
+            left = op === "*" ? (x) => l(x) * right(x) : op === "/" ? (x) => l(x) / right(x) : (x) => l(x) % right(x);
+        }
+    };
+    const parseExpr = () => {
+        let left = parseTerm();
+        for (;;) {
+            const op = peek();
+            if (op !== "+" && op !== "-") return left;
+            pos++;
+            const right = parseTerm();
+            const l = left;
+            left = op === "+" ? (x) => l(x) + right(x) : (x) => l(x) - right(x);
+        }
+    };
     try {
-        const f = new Function('"use strict"; const {sin,cos,tan,asin,acos,atan,sqrt,cbrt,exp,abs,floor,ceil,round,min,max,pow}=Math; const log=Math.log, ln=Math.log, pi=Math.PI, tau=Math.PI*2, e=Math.E; return (x) => (' + src + ');')();
+        const f = parseExpr();
+        skip();
+        if (pos !== src.length) return null;
         if (typeof f(1) !== "number") return null;
         return f;
     } catch (_e) { return null; }
