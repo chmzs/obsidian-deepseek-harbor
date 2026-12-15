@@ -452,5 +452,17 @@ const mkApi = (handler) => {
         customIdx > 0 && /自定义服务器不归插件管/.test(sc.slice(customIdx, customIdx + 300)));
 }
 
+// ---- 25. v0.7.37：⋯ 菜单重启按钮 + 本机 custom 服务器可重启 ----
+{
+    check("⋯ 菜单加入「重启 DSH 服务」；本机自定义服务器重启（killPort + startCustomDsh）；远程只重连",
+        /add\("重启 DSH 服务", "refresh-cw", \(\) => this\.plugin\.restartService\(\)\)/.test(mainSrc) &&
+        /function isLocalServerHost\(host\)/.test(mainSrc) &&
+        /if \(!isLocalServerHost\(host\)\)/.test(mainSrc) &&
+        /await killPort\(port\);[\s\S]{0,360}const r = await this\.startCustomDsh\(\)/.test(mainSrc));
+    check("设置页说明补充：CA 只需 rootCA、cert/key 由 profile 提供、启动命令供手动启动/重启使用",
+        /只需 CA 根证书，不需要填服务端 cert\.pem\/key\.pem/.test(mainSrc) &&
+        /自定义服务器的「启动 DSH」按钮与「重启 DSH 服务」也使用此命令/.test(mainSrc));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

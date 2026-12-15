@@ -406,6 +406,23 @@ function spawnLaunch(command, args, cwd, detached) {
     return child_process.spawn(command, args, { cwd, detached: true, stdio: "ignore", windowsHide: true });
 }
 
+/** 判断自定义服务器 host 是否属于本机（localhost / 回环 / 本机任意网卡地址，含 Tailscale IP）。 */
+function isLocalServerHost(host) {
+    try {
+        const h = String(host || "").trim().toLowerCase().replace(/^\[|\]$/gu, "");
+        if (!h) return false;
+        if (h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "0.0.0.0" || h === "::") return true;
+        const os = require("os");
+        const nets = os.networkInterfaces() || {};
+        for (const list of Object.values(nets)) {
+            for (const a of (list || [])) {
+                if (a && String(a.address || "").toLowerCase() === h) return true;
+            }
+        }
+        return false;
+    } catch (_e) { return false; }
+}
+
 function killPort(port) {
     return new Promise((resolve) => {
         if (process.platform !== "win32") return resolve(false);
@@ -4668,6 +4685,7 @@ class DshNativeView extends ItemView {
         const menu = new Menu();
         const add = (title, icon, fn) => menu.addItem((it) => it.setTitle(title).setIcon(icon).onClick(fn));
         add("服务器设置", "settings", () => this.openSettingsSheet());
+        add("重启 DSH 服务", "refresh-cw", () => this.plugin.restartService());
         add("在浏览器打开 DSH", "external-link", () => this.plugin.openDshInBrowser());
         add("时间线", "clock", () => this.openTimelineSheet());
         add("导出会话为 Markdown", "download", () => this.exportSessionMarkdown());
@@ -8419,7 +8437,7 @@ class DshNativeSettingTab extends PluginSettingTab {
         // 2.1) 自定义服务器地址 + 私有 CA（issue #3）：填了 serverUrl 就跳过本机发现，直连该地址。
         new Setting(containerEl)
             .setName("服务器地址（可选）")
-            .setDesc("填了就连这个地址（如 https://100.64.0.10:3080），支持 https/wss 与私有 CA；留空则回退本机实例自动发现（兼容旧版 dsh web / 桌面版）。")
+            .setDesc("填了就连这个地址（如 https://100.64.0.10:3080），支持 https/wss 与私有 CA；留空则回退本机实例自动发现（兼容旧版 dsh web / 桌面版）。填了自定义地址时插件不会自动启动 DSH；未启动时面板会显示「启动 DSH」按钮，点击后按「高级 → 启动命令」在本机拉起。")
             .addText((t) => t.setPlaceholder("留空 = 自动发现本机实例").setValue(this.plugin.settings.serverUrl || "").onChange(async (v) => {
                 this.plugin.settings.serverUrl = v.trim();
                 await this.plugin.saveSettings();
@@ -8427,7 +8445,7 @@ class DshNativeSettingTab extends PluginSettingTab {
             }));
         new Setting(containerEl)
             .setName("CA 证书 PEM 路径（可选）")
-            .setDesc("私有 CA 的 PEM 文件路径（如 mkcert 根证书 rootCA.pem），仅对 https/wss 生效；留空使用系统默认信任库。严格校验证书，不关闭 TLS 验证。" +
+            .setDesc("私有 CA 的 PEM 文件路径（如 mkcert 根证书 rootCA.pem），仅对 https/wss 生效；留空使用系统默认信任库。这里只需 CA 根证书，不需要填服务端 cert.pem/key.pem（由 DSH profile 的 webserver.tls 提供）。严格校验证书，不关闭 TLS 验证。" +
                 (this.plugin.caError ? " ⚠ " + this.plugin.caError : ""))
             .addText((t) => t.setPlaceholder("留空 = 系统默认信任库").setValue(this.plugin.settings.caCertPath || "").onChange(async (v) => {
                 this.plugin.settings.caCertPath = v.trim();
@@ -8491,7 +8509,7 @@ class DshNativeSettingTab extends PluginSettingTab {
         new Setting(containerEl).setName("在浏览器打开 DSH").setDesc("用系统默认浏览器打开 DSH Web GUI（独立窗口，不受侧栏面板限制）。").addButton((b) =>
             b.setButtonText("打开").onClick(() => this.plugin.openDshInBrowser())
         );
-        new Setting(containerEl).setName("重启 DSH 服务").setDesc("仅对「旧版 dsh web」生效（结束占用端口的进程并重启）。连的是桌面版 App 时**不会**杀它的端口，只做重连/帮它打开。").addButton((b) =>
+        new Setting(containerEl).setName("重启 DSH 服务").setDesc("结束占用端口的 DSH 进程并重新启动：支持旧版 dsh web 与指向本机/Tailscale IP 的自定义 HTTPS 服务器；远程自定义服务器与桌面版 App 不杀端口，只重连/帮它打开。").addButton((b) =>
             b.setButtonText("重启").onClick(async () => {
                 b.setDisabled(true);
                 await this.plugin.restartService();
@@ -8505,7 +8523,7 @@ class DshNativeSettingTab extends PluginSettingTab {
         adv.createEl("summary", { text: "高级（技术设置，通常不用动）" });
         const advBody = adv.createDiv("dsh-advanced-body");
 
-        new Setting(advBody).setName("启动命令").setDesc("留空 = 自动探测本机 DSH 安装（推荐，跨机器可用）；也可手填，{port} 自动替换。必须以 vault 为 cwd 启动（见 AGENTS.md）。").addText((t) =>
+        new Setting(advBody).setName("启动命令").setDesc("留空 = 自动探测本机 DSH 安装（推荐，跨机器可用）；也可手填，{port} 自动替换。必须以 vault 为 cwd 启动（见 AGENTS.md）。自定义服务器的「启动 DSH」按钮与「重启 DSH 服务」也使用此命令；TLS 证书/私钥由 DSH profile 提供，无需在此填写。").addText((t) =>
             t.setPlaceholder("留空 = 自动探测").setValue(this.plugin.settings.startupCommand).onChange(async (v) => {
                 this.plugin.settings.startupCommand = v;
                 await this.plugin.saveSettings();
@@ -9609,7 +9627,25 @@ class DshNativePlugin extends Plugin {
         // **桌面版实例严禁 kill 端口**：监听端口上跑的是用户正在用的 App（会话/插件的宿主），
         // 杀掉它等于把桌面版整个关掉。这里只做"没起就帮忙打开 + 重新发现 + 重连"。
         if ((this.activeKind || "legacy") === "custom") {
-            new Notice("当前连的是自定义服务器 " + this.activeBaseUrl + "，插件不重启它，已重新连接");
+            let u = null;
+            try { u = new URL(this.activeBaseUrl || normalizeServerUrl(this.settings.serverUrl)); } catch (_e) { u = null; }
+            const host = u ? u.hostname.replace(/^\[|\]$/gu, "") : "";
+            const port = u ? (u.port ? Number(u.port) : (u.protocol === "https:" ? 443 : 80)) : (this.activePort || this.settings.port);
+            if (!isLocalServerHost(host)) {
+                new Notice("当前连的是远程自定义服务器 " + this.activeBaseUrl + "，插件不重启它，仅重新连接");
+                const view1 = this.getView();
+                if (view1 && view1.boot) await view1.boot();
+                return;
+            }
+            // 本机自定义服务器（如本机/Tailscale https dsh web）：结束占用该端口的进程，再按启动命令拉起
+            new Notice("正在重启 DSH 服务…");
+            await killPort(port);
+            try { this.serviceManager.dispose(); } catch (_e) {}
+            try { this.serviceManager.reset(); } catch (_e) {}
+            await delay(400);
+            const r = await this.startCustomDsh();
+            if (r && r.kind === "online") new Notice("DSH 服务已重启");
+            else new Notice("重启失败：" + ((r && r.message) || "未知错误"), 8000);
             const view1 = this.getView();
             if (view1 && view1.boot) await view1.boot();
             return;
