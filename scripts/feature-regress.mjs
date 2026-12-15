@@ -294,7 +294,8 @@ const mkApi = (handler) => {
         /add\("时间线", "clock", \(\) => this\.openTimelineSheet\(\)\)/.test(mainSrc) &&
         /add\("导出会话为 Markdown", "download", \(\) => this\.exportSessionMarkdown\(\)\)/.test(mainSrc) &&
         /add\("事件轨迹", "compass", \(\) => this\.openTrajSheet\(\)\)/.test(mainSrc) &&
-        /this\.composerMetaOpenBtn\.addEventListener\("click", \(\) => this\.plugin\.openDshInBrowser\(\)\)/.test(mainSrc));
+        /add\("在浏览器打开 DSH", "external-link", \(\) => this\.plugin\.openDshInBrowser\(\)\)/.test(mainSrc) &&
+        !/composerMetaOpenBtn/.test(mainSrc));
     check("切换会话重置 _autoScroll + 历史加载守卫 loadOlder",
         /this\._autoScroll = true;[\s\S]{0,120}this\._oldestSeq = null;/.test(mainSrc) && /this\._settling = true;/.test(mainSrc) && /this\._loadingOlder \|\| this\._loadingHistory \|\| this\._settling/.test(mainSrc) &&
         /if \(!beforeSeq\) \{ this\._autoScroll = true; this\._loadingHistory = true; \}/.test(mainSrc) &&
@@ -373,6 +374,19 @@ const mkApi = (handler) => {
         /const anchor = workspace\.getRightLeaf\(false\);/.test(mainSrc) &&
         /leaf = anchor\.split\("vertical"\)/.test(mainSrc) &&
         !/let leaf = workspace\.getLeavesOfType\(VIEW_TYPE\)\[0\];/.test(mainSrc));
+}
+
+// ---- 19. v0.7.29：preset 下移 / 归档过滤 / token 种子 ----
+{
+    check("presetSlot 移到 controlsBar（头部不再创建）",
+        /this\.controlsBar\.createSpan\("dsh-preset-slot"\)/.test(mainSrc) && !/headerTop\.createSpan\("dsh-preset-slot"\)/.test(mainSrc));
+    check("workspacesOnce / workspace.list 保留 archivedSessionIds（归档会话不进列表）",
+        /archivedSessionIds: \(value\.value && value\.value\.archivedSessionIds\) \|\| \[\]/.test(mainSrc) &&
+        /return \{ items: res\.items \|\| \[\], archivedSessionIds: res\.archivedSessionIds \|\| \[\] \}/.test(mainSrc) &&
+        /openSessionsSheet\(\)[\s\S]{0,260}this\.refreshSessions\(\)/.test(mainSrc));
+    check("历史快照种 tokenUsage + 底栏无浏览器按钮（恢复图三格式）",
+        /this\.diagTokens = tokenLineOf\(tkReal\)/.test(mainSrc) && !/composerMetaOpenBtn/.test(mainSrc) &&
+        /add\("在浏览器打开 DSH", "external-link", \(\) => this\.plugin\.openDshInBrowser\(\)\)/.test(mainSrc));
 }
 
 console.log(`\n${pass}/${pass + fail} passed`);

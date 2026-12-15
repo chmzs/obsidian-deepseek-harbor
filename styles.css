@@ -1775,23 +1775,6 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 .dsh-scroll-bottom-btn:hover { background: var(--background-modifier-hover); }
 
 /* ==== v0.7.27 底栏浏览器按钮 + 时间线面板 ==== */
-.dsh-composer-meta { align-items: center; }
-.dsh-composer-meta-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsh-composer-meta-btn {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    border: none;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-}
-.dsh-composer-meta-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .dsh-tl-section { font-size: 11px; color: var(--text-muted); margin: 10px 0 4px; font-weight: 600; }
 .dsh-tl-card {
     border: 1px solid var(--background-modifier-border);
@@ -1823,3 +1806,6 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     background: var(--background-primary);
     color: var(--text-normal);
 }
+
+/* ==== v0.7.29 头部 preset 下移到控制条右侧 ==== */
+.dsh-native-controls .dsh-preset-slot { margin-left: auto; }

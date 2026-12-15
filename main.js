@@ -1305,7 +1305,7 @@ class V012Mux {
             const timer = setTimeout(() => finish({ items: [] }), timeoutMs);
             const handle = this.openStream("workspace/follow", {}, {
                 onItem: (value) => {
-                    if (value && value.type === "baseline") finish({ items: (value.value && value.value.items) || [] });
+                    if (value && value.type === "baseline") finish({ items: (value.value && value.value.items) || [], archivedSessionIds: (value.value && value.value.archivedSessionIds) || [] });
                 },
                 onError: () => finish({ items: [] }),
             });
@@ -1610,7 +1610,7 @@ class DshApi {
         if (method === "workspace.list") {
             if (!this.mux) throw new Error("workspace.list: v012 流桥未就绪");
             const res = await this.mux.workspacesOnce();
-            return { items: res.items || [] };
+            return { items: res.items || [], archivedSessionIds: res.archivedSessionIds || [] };
         }
         if (method === "session.models") {
             // DSH 0.3.0+ 目录端点改名为 models/catalog（无参数）；旧版是 session/modelCatalog。
@@ -3935,8 +3935,6 @@ class DshNativeView extends ItemView {
             this.titleBtn.addEventListener("click", () => this.toggleSessionList());
         } catch (e) { return fatal("createEl titleBtn", e); }
         // Agent 模式选择（对齐 VSCode PresetPicker：发消息前可切换，发出后锁定 🔒）
-        try { this.presetSlot = headerTop.createSpan("dsh-preset-slot"); }
-        catch (e) { return fatal("createSpan presetSlot", e); }
         try { this.headerSpacer = headerTop.createDiv("dsh-spacer"); }
         catch (e) { return fatal("createDiv spacer", e); }
         try {
@@ -4108,14 +4106,12 @@ class DshNativeView extends ItemView {
             this.permSelect.addEventListener("change", () => this.switchPermission());
             // 兼容旧字段 permValue（占位符，给 setSession 用）
             this.permValue = this.permSelect;
+            // v0.7.29：Agent 模式（preset）从头部移到控制条右侧（给头部腾空间）
+            try { this.presetSlot = this.controlsBar.createSpan("dsh-preset-slot"); } catch (_e) { /* 非致命 */ }
             // token 用量行（对齐 VSCode .composer-meta）：控制条下方右对齐小字
             try {
                 this.composerMeta = root.createDiv("dsh-composer-meta");
-                this.composerMetaText = this.composerMeta.createSpan("dsh-composer-meta-text");
-                this.composerMetaOpenBtn = this.composerMeta.createEl("button", { cls: "dsh-composer-meta-btn", attr: { title: "在浏览器打开 DSH", "aria-label": "在浏览器打开 DSH" } });
-                try { setIcon(this.composerMetaOpenBtn, "external-link"); } catch (_e) { this.composerMetaOpenBtn.textContent = "↗"; }
-                this.composerMetaOpenBtn.addEventListener("click", () => this.plugin.openDshInBrowser());
-                this.composerMeta.style.display = "";
+                this.composerMeta.style.display = "none";
             } catch (e) { /* 非致命 */ }
         }
         catch (e) { return fatal("createDiv controls", e); }
@@ -4635,6 +4631,7 @@ class DshNativeView extends ItemView {
         const menu = new Menu();
         const add = (title, icon, fn) => menu.addItem((it) => it.setTitle(title).setIcon(icon).onClick(fn));
         add("服务器设置", "settings", () => this.openSettingsSheet());
+        add("在浏览器打开 DSH", "external-link", () => this.plugin.openDshInBrowser());
         add("时间线", "clock", () => this.openTimelineSheet());
         add("导出会话为 Markdown", "download", () => this.exportSessionMarkdown());
         add("事件轨迹", "compass", () => this.openTrajSheet());
@@ -4799,7 +4796,8 @@ class DshNativeView extends ItemView {
     // v0.5.0 会话面板（对齐 VSCode sessions drawer：搜索 + 行操作）
     openSessionsSheet() {
         this.openSheet("会话列表", (body) => this._renderSessionsBody(body), "sessions");
-        void this.enrichSessionsInBackground();
+        // 打开列表时与服务端同步（DSH 网页里归档/改名的会话要立即反映）
+        void this.refreshSessions().then(() => this.enrichSessionsInBackground());
     }
     _renderSessionsBody(body) {
         body.empty();
@@ -7071,8 +7069,13 @@ class DshNativeView extends ItemView {
             const cpReal = h && h.projections ? (h.projections.values ? h.projections.values.contextPressure : h.projections.contextPressure) : null;
             if (cpReal && typeof cpReal === "object" && this.sessionId === id) {
                 this._contextPressure = cpReal;
-                this.updateComposerMeta();
             }
+            const tkReal = h && h.projections ? (h.projections.values ? (h.projections.values.tokenUsage || h.projections.values.liveTokenUsage) : (h.projections.tokenUsage || h.projections.liveTokenUsage)) : null;
+            if (tkReal && typeof tkReal === "object" && this.sessionId === id) {
+                this.diagTokens = tokenLineOf(tkReal);
+                this.updateDiag();
+            }
+            if (this.sessionId === id) this.updateComposerMeta();
             // 记录翻页边界（events 按时间正序，[0] 是最旧一条的 seq）
             if (events.length) {
                 const firstSeq = events[0].event && events[0].event.seq;
@@ -7560,9 +7563,9 @@ class DshNativeView extends ItemView {
         const elapsed = stats ? "" : this._elapsedText();
         const t = this.diagTokens || "";
         const ratio = contextOccupancyLine(this._contextPressure);
-        const text = [stats ? `⏱ ${stats}` : (elapsed ? `⏱ ${elapsed}` : ""), t, ratio].filter(Boolean).join("  ");
-        if (this.composerMetaText) this.composerMetaText.textContent = text;
-        else this.composerMeta.textContent = text;
+        const text = [stats ? `⏱ ${stats}` : (elapsed ? `⏱ ${elapsed}` : ""), t, ratio].filter(Boolean).join(" ");
+        if (!text) { this.composerMeta.style.display = "none"; return; }
+        this.composerMeta.textContent = text;
         this.composerMeta.style.display = "";
     }
 
