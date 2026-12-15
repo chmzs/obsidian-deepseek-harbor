@@ -105,7 +105,7 @@ try {
     withPath(binDir, () => {
         const r = detectDsh(homeInstall, ROOT);
         check("PATH 上有 dsh 时优先用 PATH（kind=path）",
-            r.found && r.kind === "path" && r.startupCommand === "dsh web --port {port}", r.message);
+            r.found && r.kind === "path" && r.startupCommand === "dsh web --no-open --port {port}", r.message);
     });
 
     // 3) npm 部署形态：按结构判定（本机 ~/dsh 这种）
@@ -114,8 +114,8 @@ try {
         check("npm 部署形态被结构判定认出（kind=install，不再要求仓库特征）",
             r.found && r.kind === "install" && r.dir === path.join(homeInstall, "dsh"), r.message);
         check("启动命令从 bin.js 派生（node \"<bin.js>\" web --port {port}）",
-            r.startupCommand === `node "${installBin}" web --port {port}`
-            || r.startupCommand === `node ${installBin} web --port {port}`,
+            r.startupCommand === `node "${installBin}" web --no-open --port {port}`
+            || r.startupCommand === `node ${installBin} web --no-open --port {port}`,
             r.startupCommand);
     });
 

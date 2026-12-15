@@ -471,5 +471,17 @@ const mkApi = (handler) => {
         /tokenizeCommand\(cmdLine\)/.test(mainSrc));
 }
 
+// ---- 27. v0.7.39：--no-open + 启动期 service-unavailable 重试 ----
+{
+    check("dsh web 自动命令含 --no-open；ServiceManager.start 对旧命令也补 --no-open",
+        /startupCommand: "dsh web --no-open --port \{port\}"/.test(mainSrc) &&
+        /node \$\{quoted\} web --no-open --port \{port\}/.test(mainSrc) &&
+        /if \(wi >= 0 && !args\.includes\("--no-open"\)/.test(mainSrc) &&
+        /args\.splice\(wi \+ 1, 0, "--no-open"\)/.test(mainSrc));
+    check("gateway/service-unavailable 启动期重试（最多 40 次 × 500ms）",
+        /unavailableTries < 40/.test(mainSrc) &&
+        /return this\.v012Request\(endpoint, args, isRetry, unavailableTries \+ 1\)/.test(mainSrc));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

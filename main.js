@@ -166,7 +166,7 @@ function dshBinInDir(dir) {
 /** 派生启动命令。node 用裸名交给 shell 解析（Electron 的 process.execPath 是 Obsidian.exe，不能用） */
 function nodeCommandFor(binPath) {
     const quoted = /\s/.test(binPath) ? '"' + binPath + '"' : binPath;
-    return `node ${quoted} web --port {port}`;
+    return `node ${quoted} web --no-open --port {port}`;
 }
 /** 命令里显式引用的脚本是否存在（只查绝对路径形态的 *.js，不碰 PATH 上的裸命令） */
 function missingScriptOf(command) {
@@ -213,7 +213,7 @@ function detectDsh(homeDir, cwd) {
             found: true,
             kind: "path",
             dir: "",
-            startupCommand: "dsh web --port {port}",
+            startupCommand: "dsh web --no-open --port {port}",
             startupCwd: cwd || process.cwd(),
             message: "已在 PATH 中找到 dsh（直接用 `dsh web` 启动）",
         };
@@ -237,7 +237,7 @@ function detectDsh(homeDir, cwd) {
     const fs = require("fs");
     for (const dir of probed) {
         if (fs.existsSync(dir) && isDshRepo(dir)) {
-            const cmd = hasBin("pnpm") ? "pnpm dsh web --port {port}" : "npm run dsh -- web --port {port}";
+            const cmd = hasBin("pnpm") ? "pnpm dsh web --no-open --port {port}" : "npm run dsh -- web --no-open --port {port}";
             return {
                 found: true,
                 kind: "repo",
@@ -493,11 +493,16 @@ class ServiceManager {
         this.startupSource = resolved.source;
         // 关键：{port} 必须替换成实际端口（之前漏了替换，dsh 收到字面量 "{port}" 不启动 → 等满 120s 超时）
         const cmdLine = String(resolved.command || "").replace(/\{port\}/g, String(this.opts.port));
-        const { command, args } = tokenizeCommand(cmdLine);
+        const parsed = tokenizeCommand(cmdLine);
+        const command = parsed.command;
+        const args = parsed.args.slice();
         if (!command) {
             this.spawnError = "启动命令为空，且未自动探测到 DSH 安装；请在设置里填启动命令，或用「一键检测并填入」";
             return;
         }
+        // dsh web 默认会 open 系统浏览器；插件拉起的实例加 --no-open（用户手填的旧命令同样补齐）
+        const wi = args.indexOf("web");
+        if (wi >= 0 && !args.includes("--no-open") && /dsh/i.test(command + " " + args.join(" "))) args.splice(wi + 1, 0, "--no-open");
         const child = spawnLaunch(command, args, this.opts.startupCwd, this.opts.detached);
         this.child = child;
         this.spawned = true;
@@ -1749,7 +1754,7 @@ class DshApi {
     }
 
     /** v012 POST：{args} 信封 + cookie（401/403 → 重铸一次重试）。 */
-    async v012Request(endpoint, args, isRetry = false) {
+    async v012Request(endpoint, args, isRetry = false, unavailableTries = 0) {
         const id = rpcId();
         const envelope = { type: "client-request", rpcId: id, method: endpoint, payload: { args } };
         const url = `${this.baseUrl}/api/${endpoint}`;
@@ -1784,6 +1789,12 @@ class DshApi {
         catch (e) { throw new Error(`DSH RPC ${endpoint} 返回非 JSON：${(resp.text || "").slice(0, 200)}`); }
         if (json && json.type === "server-response" && json.result && json.result.ok) return json.result.value;
         const err = json && json.result && json.result.error ? JSON.stringify(json.result.error) : "unknown";
+        // DSH 启动期：HTTP 端口已监听但部分 Cordis 服务（如 workspaceController）仍在激活 →
+        // gateway/service-unavailable。短暂重试而不是立刻判死（workspace/create 等只读/幂等创建安全）。
+        if (/gateway\/service-unavailable|is unavailable/.test(err) && unavailableTries < 40) {
+            await new Promise((r) => setTimeout(r, 500));
+            return this.v012Request(endpoint, args, isRetry, unavailableTries + 1);
+        }
         throw new Error(`DSH RPC ${endpoint} 失败: ${err}`);
     }
 
