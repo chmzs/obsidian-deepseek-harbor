@@ -1,4 +1,4 @@
-# obsidian-deepseek-harness-native — 仓库规范
+# obsidian-deepseek-harbor（DeepSeek Harbor）— 仓库规范
 
 > 本文件给 AI 开发会话看（DSH 原生读取 AGENTS.md）。改代码前先读这里。
 
@@ -7,7 +7,7 @@
 - **`main.js` 即源码**：无构建链，CommonJS 直接手写；改完 `node --check main.js` 必须通过。
 - **样式在 `styles.css`**，插件元数据在 `manifest.json` + `versions.json`（每次发版两处版本号同步 +）。
 - **部署 ≠ 发布**：
-  - 本机调试部署 = 复制 `main.js` / `styles.css` / `manifest.json` / `versions.json` 到 `D:\02-bywork\.obsidian\plugins\deepseek-harness-native\`，然后在 Obsidian 里关开插件开关重载（复制后用哈希比对确认一致）。
+  - 本机调试部署 = 复制 `main.js` / `styles.css` / `manifest.json` / `versions.json` 到 `D:/Users/chmzs/Documents/PaperBell/.obsidian/plugins/deepseek-harbor/`，然后在 Obsidian 里关开插件开关重载（复制后用哈希比对确认一致）。
   - 用户侧更新走 GitHub Release，见下节。
 - **渲染管线**：助手文本 → `preprocessAssistantText`（剥注入块 + 结构化切分）→ Obsidian `MarkdownRenderer` → `postProcessDshUi` 替换 dsh-ui 卡片。围栏/JSON 容错纯函数集中在 `FENCE-PURE-BEGIN..END` 标记块内，改渲染必跑 `node scripts/fence-regress.mjs`（当前 15 用例）。
 - **协议层（v0.2.0 起）**：双协议自动探测（legacy rc.x 点端点 ↔ v012 斜杠端点+`{args}` 信封+铸 cookie 鉴权）；v012 纯函数/类在 `AUTH-PURE` / `V012-PURE` 标记块内，改协议必跑 `node scripts/auth-regress.mjs`（真机 E2E，当前 6 用例）。
@@ -44,6 +44,7 @@
   - 新增 DSH 0.3.0 能力：`openTimelineSheet`（`timeline` 投影：任务树 + 进度报告）；`exportSessionMarkdown`（GET `/api/session.markdown?sessionId=` 带 cookie，保存到 vault `DSH导出/<标题>-<时间>.md`）；更多菜单＝服务器设置 / 时间线 / 导出会话为 Markdown / 事件轨迹；头部可见 ＋/📑/👥/🧾/▤工作区/⋯；底栏 meta 右侧加「在浏览器打开 DSH」按钮（修 view 误调自身 `openDshInBrowser` 的 bug，改调 `plugin.openDshInBrowser()`；openInBrowser window.open 优先 + electron/系统命令兜底）。
   - 会话列表：图标改 lucide `pencil/git-fork/archive`（修 `⑂` 缺字）；改名改行内编辑（点 ✎ 或双击标题，Enter/失焦保存、Esc 取消），移除头部改名 ✎ 与顶部改名栏；切换会话/清空时重置 `_continuedQuestions`。
 - **v0.7.43**：①修 v0.7.42 回归——通用规则 `.dsh-native-controls .dsh-chip-btn { display:inline-flex !important }` 把内联 `style.display="none"` 的 `effortSelect` 强行顶出来，无推理级别的模型（如 easy-cliproxyapi/workbuddycn-deepseek-v4.1-flash，目录无 `reasoning.efforts`）底栏多出一个只有箭头的空胶囊；去掉通用规则里的 `!important` 并加 `[style*="display: none"]` 隐藏兜底。②回到底部按钮：Lucide `arrow-down`、28px 轻量圆钮；新增 ResizeObserver（观察 messagesEl/inputBar）+ window resize 监听重新计算位置，修附件 chip/输入框变高后按钮停在 composer 上不贴消息区；onClose 断开 observer/监听。③发送键/Lucide 图标（`arrow-up` / 运行中 `square`）+ 28px 细节，`:disabled` 透明淡显直接兜底（避免主题 disabled 样式盖过 `.is-disabled`）。④底栏 meta 去 emoji/特殊符号改为文字标签：`16 轮 · 113 步 · 182 tok/s · 缓存 96% · 输入 14.9M · 输出 57.0K · 上下文 20%`（`tokenLineOf`/`contextOccupancyLine`/`updateComposerMeta` 同步，stats-regress 11、feature-regress 92 用例）。
+- **v0.8.0**：全量改名 DeepSeek Harbor（脱钩上游后独立发布）——`manifest.id` `deepseek-harness-native` → `deepseek-harbor`、`name` → `DeepSeek Harbor`、`author` → `chmzs`、仓库改名 `chmzs/obsidian-deepseek-harbor`；`loadSettings()` 在新目录无 data.json 时从旧目录 `plugins/deepseek-harness-native/data.json` 自动迁移设置并写回（`LEGACY_PLUGIN_ID`）；overlay 标题/设置页标题/ribbon 文案改为 DeepSeek Harbor，设置页顶部加产品介绍；README 重写首段与升级说明；LICENSE 保留原作者版权并注明修改。
 - **v0.7.45**：①消息内代码块渲染修复——Markdown 渲染容器没有 `.markdown-rendered` 类，Obsidian 的 `.markdown-rendered pre{position:relative}` / `button.copy-code-button{position:absolute;top:0;right:0}` 规则不生效，复制按钮退化为 `pre` 内静态灰块压在原文字上。在 `.dsh-native-messages` 作用域补全：`pre` position:relative + `white-space:pre` + 横向滚动 + 统一代码字体/边框/内边距，`pre > code` 重置；`.messages pre > button.copy-code-button` 绝对定位右上角（24px、hover/focus-within 才显示、透明底 + 细边、Lucide 14px）。②回合分叉线按钮 `⑂ 第 N 轮` 改为 Lucide `git-fork` 图标 + 文本，与会话列表行操作统一；高优先级去掉主题按钮灰框，hover 柔和底色。`render-regress` 13、`feature-regress` 94。
 - **v0.7.44**：按反馈只改上下文指标：恢复 v0.7.43 误删的 `⏱ stats` / `📚 命中% · 总输入 · ↓输出` 原格式（用户满意，`updateComposerMeta`/`tokenLineOf`/stats-regress 回滚），仅把 `contextOccupancyLine` 的 `◎ XX%` 改为 `上下文 XX%`（◎ 字形太小）。
 - **v0.7.42**：①**启动期鉴权就绪门禁**（替代 v0.7.41 的“所有 401 都退避重试 20s”）：`DshNativePlugin.waitForAuthReady(base)` 在 `_detectAndConnectOnce` 铸完 cookie 后轮询 `session/list`（250ms，≤20s，HTTP 200 才算就绪，401/403/503/网络错误继续等），就绪后才建 mux 并返回 online；超时返回 `{...detected, authReady:false}`，`ensureServiceOnline` 给出可诊断失败消息（无凭据 vs 鉴权服务未就绪）。`DshApi.v012Request` 回到**请求期 401/403 只重铸重试一次、随后快速失败**，运行中真凭据失效不再被拖 20s，`gateway/service-unavailable` 重试保持原样。隔离 DSH_HOME E2E 验证：窗口内直接 RPC 166ms 失败、`waitForAuthReady` 2.2s 通过、随后 `ensureWorkspace` 成功。②**底栏 UI 精修**：控制条 chip 统一为 24px 轻量胶囊（高优先级覆盖主题原生按钮灰框，hover 柔和高亮，steer 激活态柔和主色）；权限下拉显示中文短标签（`permissionDisplayLabel`：只读 / 工作区可写 / 完全访问 / 自动，value 仍是英文字段 id，未知预设回退服务端 label 或 id）；模型按钮改 inline-block + ellipsis（修 flex 居中裁切导致的两边截断），max-width 210px；引用按钮改 Lucide `paperclip` 图标 + 文字；发送按钮改圆形 FAB（空输入透明淡显、有内容主色、运行中红色停止）；用量行增加底部留白。`perm-regress` 16 用例、`feature-regress` 89 用例。
@@ -92,7 +93,7 @@
 - **args 审计的解析要跟 DSH 描述符格式走**（2026-10-19 实测）：0.2.1（hostProtocol 4）起 `dsh-api-remotes/lib/client.js` 的描述符是对象字面量（`"session/list": { parameters:[{name, wire?}] }`），不再是 0.2.0 的 `id: "pkg#ep"` 形式；解析器已双格式兼容，否则整屏"网关无此端点"的**假红**。跑桌面版 asar 必须用 Electron 当 node（见下）。
 - **真机验证脚本**（`D:\02-bywork\tmp-plugin-debug\`，抓包用、非交付物）：`verify-v073.mjs`（一次跑完：多步正文还原 + 会话真实模型 vs 全局默认 + token 口径；自建临时会话并自动删除）、`live.mjs`（新会话发一条→实时流+快照两条路径跑插件 fold）、`shape.mjs`（快照事件形状 + fold 结果）、`order.mjs <sid>`（任意会话事件次序）、`scan-shapes.mjs`（全库会话正文存储形态统计）、`model-probe{,2}.mjs`（模型契约探针：catalog/modelSelection/回执）、`wsgroup.mjs`（服务器契约 A/B：cwd=未分组 / workspaceId=已分组）、`wsgroup-plugin-e2e.cjs` + `obsidian-stub.cjs`（真代码路径端到端；已固化为交付用的 `scripts/wsgroup-regress.mjs`）、`patch-wsgroup{,2}.mjs`（带「旧串恰好出现一次」断言的补丁脚本）。
 - **测试残留清理（v0.7.5 起，`scripts/session-purge.mjs`）**：DSH **没有删除会话的 API**，只有 `workspace/archiveSession`＝侧栏隐藏，文件照旧留在 `~/.dsh/sessions/--<cwd slug>--/session-<id>/` 与 `~/.dsh/storages/session_projcache/sessions/`。所以「跑完不留残留」＝**归档 + 删文件**两件事，缺一不可；建会话的回归（`execute-regress` / `wsgroup-regress`）收尾都已内建 `purgeSessionFiles(sid)` 并断言 `logDirOf(sid) === null`。归档集里的 id 会留下——无害，DSH 本就容忍「有归档 id、盘上无文件」的历史条目（写那个文件要停宿主，不值得）。**教训**：v0.7.4 之前本仓库回归只归档不删文件，VSCode 仓库的 `smoke.mjs` 连归档都没做 → 用户侧的表现是「DSH 未分组里莫名多出两个测试会话」。全球清扫用 `D:\02-bywork\tmp-plugin-debug\session-cleanup.mjs`（`stale` 列可疑残留 / `purge <id...>` 删 / `ghosts`+`sweep` 清无主投影缓存——运行中的宿主会把热会话的缓存重写回来，那份是纯派生垃圾）。
-- **独立演化（v0.7.45 起）**：本仓库已脱离上游 `wuruihi/obsidian-deepseek-harness-native`（本地 `upstream` remote 已移除，不再同步/合并上游）；版本号、发布与质量门禁由本仓库自管，release 目标为 `chmzs/obsidian-deepseek-harness-native`。VSCode 插件 `D:\03-Projects\Plugins\dsh-vscode` 仅作可选参考，不再是必须对齐的规格。此前 v0.7.5–v0.7.11 等对齐记录仅作历史，见 git log。
+- **独立演化（v0.7.45 起）**：本仓库已脱离上游 `wuruihi/obsidian-deepseek-harness-native`（本地 `upstream` remote 已移除，不再同步/合并上游）；版本号、发布与质量门禁由本仓库自管，release 目标为 `chmzs/obsidian-deepseek-harbor`。VSCode 插件 `D:\03-Projects\Plugins\dsh-vscode` 仅作可选参考，不再是必须对齐的规格。此前 v0.7.5–v0.7.11 等对齐记录仅作历史，见 git log。
 
 ## 发版流程（每次改完顺手做，缺一不可）
 
@@ -104,7 +105,7 @@ Obsidian 的更新机制只认 GitHub Release——光 push 代码用户拉不�
 4. `git tag <版本号>`（裸版本号，无 v 前缀，如 `0.1.9`）+ `git push origin <版本号>`
 5. 用 GitHub REST API 创建 Release（tag 与 manifest 版本号精确一致），上传三个附件：`main.js`、`manifest.json`、`styles.css`
    - 认证：`"url=https://github.com" | git credential fill` 取凭据管理器里的令牌（仅内存使用，不打印、不落盘）；本机无 gh CLI
-   - 创建：`POST /repos/chmzs/obsidian-deepseek-harness-native/releases`
+   - 创建：`POST /repos/chmzs/obsidian-deepseek-harbor/releases`
    - 传附件：`POST uploads.github.com/.../releases/{id}/assets?name=<文件>`，Content-Type `application/octet-stream`
 6. GET Release 核验：非 draft、非 prerelease、三附件齐全
 

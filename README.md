@@ -1,6 +1,8 @@
-# DeepSeek Harness Native（DSH 原生面板）
+# DeepSeek Harbor
 
-一个 Obsidian 插件，让你**直接在笔记侧边栏里打开本地 DeepSeek Harness（DSH）面板**，不用切到浏览器。把 DSH 的智能体对话、代码执行、文档检索能力嵌进你的笔记工作流，并自动管理本地 DSH 服务。
+> **DeepSeek-Harness (DSH) 的原生 Obsidian 侧边栏 —— 让你的笔记库停靠一只鲸鱼。**
+
+DeepSeek Harbor 是一个 Obsidian 桌面插件：它不套网页 iframe，而是用 Obsidian 原生 UI 直连本地 DeepSeek-Harness（DSH）的本地服务，把 DSH 的智能体对话、工具执行、文档检索和技能系统直接嵌进你的笔记工作流。聊天里的 `[[wikilink]]` 可点击、选中文字可引用到输入框、笔记和图片可作为附件发送；DSH 没启动时插件会自动发现桌面版实例或拉起本地服务，也可以显式连接你自己的 HTTPS 服务器（支持私有 CA）。
 
 > 隐私：默认连接本机 DSH；也支持连接你显式配置的自定义服务器（HTTP/HTTPS + 私有 CA）。插件不向任何第三方发送数据。
 
@@ -20,15 +22,15 @@
 
 适合从网盘/聊天记录拿到压缩包的用户。
 
-1. **下载** 压缩包 `deepseek-harness-native-x.x.x.zip` 并解压，会得到文件夹 `deepseek-harness-native/`。
+1. **下载** Release 里的 `main.js`、`manifest.json`、`styles.css`，或压缩包 `deepseek-harbor-x.x.x.zip`，解压出文件夹 `deepseek-harbor/`。
 2. **打开你的 vault 文件夹**（Obsidian 里：打开命令面板 → 输入 `打开 vault 所在文件夹` 并回车）。
 3. 进入里面的 `.obsidian/plugins/` 目录（`.obsidian` 是隐藏文件夹，需显示隐藏文件）。
-4. 把解压出来的 `deepseek-harness-native/` 整个文件夹**复制进去**，和已有的其他插件并列。
+4. 把解压出来的 `deepseek-harbor/` 整个文件夹**复制进去**，和已有的其他插件并列。
 5. **重启 Obsidian**（或命令面板执行 `重新加载应用` / 开发者模式下点插件旁边的刷新按钮）。
-6. 打开 **设置 → 第三方插件 → 已安装**，找到 `DeepSeek Harness Native`，点开关启用。
+6. 打开 **设置 → 第三方插件 → 已安装**，找到 `DeepSeek Harbor`，点开关启用。
 7. 首次启用会弹出 **「是否信任来自互联网的插件」** 提示，点 **「信任作者并启用」** 即可。
 
-> 提示：目录名必须是 `deepseek-harness-native`（和 manifest 里的 id 一致），改名会导致 Obsidian 识别不了。
+> 提示：目录名必须是 `deepseek-harbor`（和 manifest 里的 id 一致），改名会导致 Obsidian 识别不了。
 
 ---
 
@@ -40,7 +42,7 @@
 2. 打开 BRAT 设置 → `Add a beta plugin`。
 
    ```
-   https://github.com/chmzs/obsidian-deepseek-harness-native
+   https://github.com/chmzs/obsidian-deepseek-harbor
    ```
 3. 启用插件（同样需要信任提示）。以后有新版本，在 BRAT 里点 `Check for updates` 即可升级。
 
@@ -52,7 +54,7 @@
 
 - **推荐：用桌面版 App**（`DeepSeek Harness`）。插件默认「连接的 DSH 实例 = 自动」，会优先附身已经打开的桌面版（**端口运行时自动发现**——DSH 0.2.1 起桌面版端口每次启动都变，不再固定 19387），与桌面版/GUI 共享同一批会话；桌面版没打开时会自动帮你打开（可在设置里关）。
 - 或手动装旧版 CLI（`dsh web`，默认 `127.0.0.1:3080`）：装好后把插件设置里的「启动命令」**留空**（推荐：自动探测），或填写你自己的启动方式（插件会以 vault 为工作目录启动它），并把「连接的 DSH 实例」切成「旧版 dsh web」。
-- 一键安装（**仅对旧版 CLI 形态**）：**设置 → DSH Native → 一键安装**，会自动克隆并安装。
+- 一键安装（**仅对旧版 CLI 形态**）：**设置 → DeepSeek Harbor → 一键安装**，会自动克隆并安装。
 
 > 连不上时先看插件设置：「连接的 DSH 实例」选**自动**，再点面板上的「诊断 DSH」——诊断会列出「桌面版端口自动发现了哪些」「各候选探活结果」，并直接告诉你下一步该做什么。
 
@@ -63,6 +65,10 @@
 - 命令面板执行 `打开面板` 打开侧边栏面板。
 - 在输入框输入问题，回车发送；底部可切换模型与执行模式。
 - 选中笔记内容后执行 `发送当前笔记到 DSH`，把笔记发给 DSH 处理。
+
+## 从旧版升级（DeepSeek-Harness Native → DeepSeek Harbor）
+
+插件 id 从 `deepseek-harness-native` 改为 `deepseek-harbor`。Obsidian 会把它视为新插件：保留旧目录 `plugins/deepseek-harness-native/data.json`，在新目录 `plugins/deepseek-harbor/` 首次启动时会自动读取旧设置（服务器地址、CA、模型记忆等）并写回新目录；然后在「已安装插件」里启用 DeepSeek Harbor，旧版可停用或移除。
 
 ## 设置项
 
@@ -85,4 +91,4 @@
 
 ## 许可证
 
-[MIT](./LICENSE) © wupang
+[MIT](./LICENSE) © wupang；DeepSeek Harbor 独立演化与修改 © chmzs

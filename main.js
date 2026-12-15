@@ -1,5 +1,5 @@
 /*
- * obsidian-dsh-native — 原生 Obsidian 聊天客户端（驱动本地 DeepSeek Harness / DSH）
+ * DeepSeek Harbor — DeepSeek-Harness (DSH) 原生 Obsidian 侧边栏客户端
  *
  * 架构（第一性原理）：
  * DSH(`@deepseek-ai/dsh`) 是完整 agent harness。它起一个本地 Web 服务，暴露：
@@ -65,6 +65,8 @@ const https = require("https");
 const crypto = require("crypto");
 
 const VIEW_TYPE = "dsh-native-view";
+/** v0.8.0 全量改名前的旧插件 id（设置迁移读取旧目录 data.json 用；README 写明的兼容来源）。 */
+const LEGACY_PLUGIN_ID = "deepseek-harness-native";
 
 const DEFAULT_DSH_REPO_URL = "https://github.com/deepseek-ai/deepseek-harness.git";
 
@@ -8467,6 +8469,11 @@ class DshNativeSettingTab extends PluginSettingTab {
     display() {
         const { containerEl } = this;
         containerEl.empty();
+        containerEl.createEl("h1", { text: "DeepSeek Harbor" });
+        containerEl.createEl("p", {
+            cls: "setting-item-description",
+            text: "DeepSeek-Harness (DSH) 原生 Obsidian 侧边栏：在笔记库旁直接使用本地 DSH——流式对话、工具执行、笔记双链与附件桥接、会话管理、自动服务发现与自定义 HTTPS 连接。",
+        });
         const os = require("os");
         const path = require("path");
         const defaultInstallDir = this.plugin.settings.installDir || path.join(os.homedir(), "deepseek-harness");
@@ -9970,7 +9977,24 @@ class DshNativePlugin extends Plugin {
     }
 
     async loadSettings() {
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+        let saved = await this.loadData();
+        let migratedFromLegacy = false;
+        // v0.8.0 全量改名（id: deepseek-harness-native → deepseek-harbor）：新目录没有 data.json 时
+        // 从旧插件目录读一次设置（服务器地址/CA/模型记忆等），避免老用户升级后配置丢失。
+        if (!saved || typeof saved !== "object" || Array.isArray(saved) || Object.keys(saved).length === 0) {
+            try {
+                const base = this.app && this.app.vault && this.app.vault.adapter ? this.app.vault.adapter.basePath : "";
+                const oldData = base ? require("path").join(base, ".obsidian", "plugins", LEGACY_PLUGIN_ID, "data.json") : "";
+                if (oldData && require("fs").existsSync(oldData)) {
+                    const old = JSON.parse(require("fs").readFileSync(oldData, "utf8"));
+                    if (old && typeof old === "object" && !Array.isArray(old)) {
+                        saved = old;
+                        migratedFromLegacy = true;
+                    }
+                }
+            } catch (_e) { /* 迁移失败不阻塞，回退默认设置 */ }
+        }
+        this.settings = Object.assign({}, DEFAULT_SETTINGS, saved || {});
         // 0.7.4 及更早把「机器专属启动命令」作为默认值存进了 data.json；只改默认值救不了
         // 已经落过盘的机器 → 读到旧值一律按「未设置」处理，交给自动探测。
         if (LEGACY_STARTUP_COMMANDS.includes(String(this.settings.startupCommand || "").trim())) {
@@ -9987,6 +10011,9 @@ class DshNativePlugin extends Plugin {
         const configuredVault = String(this.settings.vaultPath || "").trim();
         if (configuredVault && !isUsableVaultPath(configuredVault)) {
             this.settings.vaultPath = "";
+        }
+        if (migratedFromLegacy) {
+            try { await this.saveData(this.settings); } catch (_e) { /* 写回失败不阻塞 */ }
         }
     }
     async saveSettings() {
