@@ -3774,10 +3774,10 @@ function contextOccupancyLine(pressure) {
     const cw = Number(p.contextWindow) || 0;
     const it = Number(used) || 0;
     if (!(cw > 0 && it > 0)) return "";
-    return `◎ ${Math.min(100, Math.round((100 * it) / cw))}%`;
+    return `上下文 ${Math.min(100, Math.round((100 * it) / cw))}%`;
 }
 
-/** 会话节奏行（对齐 DSH Web composer-meta ⏱ 段）：turns/steps/decode 速率。 */
+/** 会话节奏行（对齐 DSH Web composer-meta 统计段）：turns/steps/decode 速率。 */
 function sessionStatsLine(stats) {
     const v = stats && typeof stats === "object" ? stats : {};
     const parts = [];
@@ -3798,9 +3798,9 @@ function tokenLineOf(tokenUsage) {
     const inputTotal = cacheRead + uncached;
     const output = Number(v.outputTokens) || 0;
     const parts = [];
-    if (inputTotal > 0) parts.push(`📚 ${Math.round((100 * cacheRead) / inputTotal)}%`);
-    if (inputTotal > 0) parts.push(fmtTokenCount(inputTotal));
-    if (output > 0) parts.push(`↓${fmtTokenCount(output)}`);
+    if (inputTotal > 0) parts.push(`缓存 ${Math.round((100 * cacheRead) / inputTotal)}%`);
+    if (inputTotal > 0) parts.push(`输入 ${fmtTokenCount(inputTotal)}`);
+    if (output > 0) parts.push(`输出 ${fmtTokenCount(output)}`);
     return parts.join(" · ");
 }
 /* ==== STATS-PURE-END ==== */
@@ -4029,7 +4029,10 @@ class DshNativeView extends ItemView {
         // 3.0) 回到底部按钮（离开底部时出现）
         try {
             this.scrollBtn = root.createEl("button", { cls: "dsh-scroll-bottom-btn", attr: { title: "回到底部", "aria-label": "回到底部" } });
-            this.scrollBtn.textContent = "↓";
+            try {
+                const scIcon = this.scrollBtn.createSpan({ cls: "dsh-scroll-icon" });
+                setIcon(scIcon, "arrow-down");
+            } catch (_e) { this.scrollBtn.textContent = "↓"; }
             this.scrollBtn.style.display = "none";
             this.scrollBtn.addEventListener("click", () => {
                 this._autoScroll = true;
@@ -4252,8 +4255,11 @@ class DshNativeView extends ItemView {
                 cls: "dsh-native-send",
                 attr: { title: "发送 (Enter)", "aria-label": "发送" },
             });
-            this.sendBtn.textContent = "➤"; // ▶ 发送图标
             this.sendBtn.type = "button";
+            try {
+                this._sendIcon = this.sendBtn.createSpan({ cls: "dsh-send-icon" });
+                this._setSendIcon("arrow-up", "↑");
+            } catch (_e) { this.sendBtn.textContent = "↑"; }
             this.sendBtn.addEventListener("click", (e) => {
                 e.preventDefault();
                 if (this._running) { this.requestCancel(); return; } // v0.4.0 红色停止键
@@ -4261,6 +4267,19 @@ class DshNativeView extends ItemView {
             });
             this.updateSendState();
         } catch (e) { /* 非致命：按钮缺失不影响 Enter 发送 */ }
+        // 3.5) 回到底部按钮跟随输入区高度变化（附件 chip、输入框换行/拖高都会挤压消息区）
+        try {
+            if (typeof ResizeObserver === "function" && this.messagesEl) {
+                this._scrollBtnRO = new ResizeObserver(() => this.updateScrollBottomBtn());
+                this._scrollBtnRO.observe(this.messagesEl);
+                if (this.inputBar) this._scrollBtnRO.observe(this.inputBar);
+            }
+            if (typeof window !== "undefined" && window.addEventListener) {
+                this._onWinResize = () => this.updateScrollBottomBtn();
+                window.addEventListener("resize", this._onWinResize);
+            }
+            this.updateScrollBottomBtn();
+        } catch (_e) { /* 非致命 */ }
 
         // 5) 启动后台连接（boot 内部已自捕获异常并显式浮出）
         this.boot().catch((e) => {
@@ -4274,6 +4293,13 @@ class DshNativeView extends ItemView {
         this.stopElapsed();
         this.closeWs();
         try { this.hideChatQuoteButton(); } catch (_e) { /* ignore */ }
+        try { if (this._scrollBtnRO) { this._scrollBtnRO.disconnect(); this._scrollBtnRO = null; } } catch (_e) { /* ignore */ }
+        try {
+            if (this._onWinResize && typeof window !== "undefined" && window.removeEventListener) {
+                window.removeEventListener("resize", this._onWinResize);
+            }
+            this._onWinResize = null;
+        } catch (_e) { /* ignore */ }
         try { this.updateScrollBottomBtn && (this._autoScroll = true, this.updateScrollBottomBtn()); } catch (_e) { /* ignore */ }
         try { this.closeModelPicker(); } catch (_e) { /* ignore */ }
         if (this.messagesEl) this.messagesEl.empty();
@@ -5875,7 +5901,7 @@ class DshNativeView extends ItemView {
         if (!this.sendBtn) return;
         // v0.4.0 运行中=红色停止键（对齐 VSCode send-fab 红方块形态）
         if (this._running) {
-            this.sendBtn.textContent = "■";
+            this._setSendIcon("square", "■");
             this.sendBtn.setAttribute("title", "停止 (Esc)");
             this.sendBtn.setAttribute("aria-label", "停止");
             this.sendBtn.disabled = false;
@@ -5883,7 +5909,7 @@ class DshNativeView extends ItemView {
             this.sendBtn.classList.remove("is-disabled");
             return;
         }
-        this.sendBtn.textContent = "➤";
+        this._setSendIcon("arrow-up", "↑");
         this.sendBtn.setAttribute("title", "发送 (Enter)");
         this.sendBtn.setAttribute("aria-label", "发送");
         this.sendBtn.classList.remove("is-stop");
@@ -5892,6 +5918,14 @@ class DshNativeView extends ItemView {
         const enabled = !!(hasText || hasAtt);
         this.sendBtn.disabled = !enabled;
         this.sendBtn.classList.toggle("is-disabled", !enabled);
+    }
+    /** 发送/停止键图标（Lucide）；无图标容器或测试桩缺 setIcon 时退回字形。 */
+    _setSendIcon(name, glyph) {
+        if (!this.sendBtn) return;
+        if (!this._sendIcon) { this.sendBtn.textContent = glyph; return; }
+        this._sendIcon.textContent = "";
+        try { setIcon(this._sendIcon, name); }
+        catch (_e) { this._sendIcon.textContent = glyph; }
     }
 
     // v0.4.0 运行计时（对齐 VSCode Elapsed）：turn/start 起表、turn/end 停表，显示在 composer-meta
@@ -7719,7 +7753,7 @@ class DshNativeView extends ItemView {
         const elapsed = stats ? "" : this._elapsedText();
         const t = this.diagTokens || "";
         const ratio = contextOccupancyLine(this._contextPressure);
-        const text = [stats ? `⏱ ${stats}` : (elapsed ? `⏱ ${elapsed}` : ""), t, ratio].filter(Boolean).join(" ");
+        const text = [stats || (elapsed ? `已运行 ${elapsed}` : ""), t, ratio].filter(Boolean).join(" · ");
         if (!text) { this.composerMeta.style.display = "none"; return; }
         this.composerMeta.textContent = text;
         this.composerMeta.style.display = "";

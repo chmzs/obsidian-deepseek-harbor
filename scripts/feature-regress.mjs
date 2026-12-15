@@ -251,9 +251,9 @@ const mkApi = (handler) => {
     check("outlineTitleOf 优先 Markdown 标题", T.outlineTitleOf("# 一级标题\n正文") === "一级标题" && T.outlineTitleOf("### 小节 ###") === "小节");
     check("outlineTitleOf 无标题取首行前 40 字", T.outlineTitleOf("\n  第一行正文很长很长\n第二行") === "第一行正文很长很长");
     check("outlineTitleOf 空文本返回空串", T.outlineTitleOf("   \n") === "");
-    check("contextOccupancyLine 用 projectedTokens/contextWindow 算百分比", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }) === "◎ 67%", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }));
-    check("contextOccupancyLine 缺 projectedTokens 回退 pressureTokens", T.contextOccupancyLine({ pressureTokens: 250, contextWindow: 1000 }) === "◎ 25%");
-    check("contextOccupancyLine 缺字段/空返回空，且上限 100%", T.contextOccupancyLine(null) === "" && T.contextOccupancyLine({ projectedTokens: 100 }) === "" && T.contextOccupancyLine({ projectedTokens: 5000, contextWindow: 1000 }) === "◎ 100%");
+    check("contextOccupancyLine 用 projectedTokens/contextWindow 算百分比", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }) === "上下文 67%", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }));
+    check("contextOccupancyLine 缺 projectedTokens 回退 pressureTokens", T.contextOccupancyLine({ pressureTokens: 250, contextWindow: 1000 }) === "上下文 25%");
+    check("contextOccupancyLine 缺字段/空返回空，且上限 100%", T.contextOccupancyLine(null) === "" && T.contextOccupancyLine({ projectedTokens: 100 }) === "" && T.contextOccupancyLine({ projectedTokens: 5000, contextWindow: 1000 }) === "上下文 100%");
     check("会话目录接线：按钮 + sheet + scrollIntoView + data-turn-no",
         /this\.tocBtn\.addEventListener\("click", \(\) => this\.openTocSheet\(\)\)/.test(mainSrc) &&
         /_renderTocBody\(body\)/.test(mainSrc) && /scrollIntoView\(\{ behavior: "smooth", block: "start" \}\)/.test(mainSrc) &&
@@ -499,6 +499,25 @@ const mkApi = (handler) => {
         /add\("停止 DSH 服务", "square", \(\) => this\.plugin\.stopService\(\)\)/.test(mainSrc) &&
         /setName\("停止 DSH 服务"\)/.test(mainSrc) &&
         /await killPort\(port\);[\s\S]{0,200}已停止 DSH 服务/.test(mainSrc));
+}
+
+// ---- 29. v0.7.43：空 effort 隐藏 / 底栏文案 / 滚动按钮重定位 / 发送键图标 ----
+{
+    const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const chipRule = /\.dsh-native-container \.dsh-native-controls \.dsh-chip-btn \{[\s\S]*?\n\}/.exec(st);
+    check("hidden effortSelect 不被通用 chip CSS 强行显示（通用规则无 display:inline-flex !important，且有隐藏兜底）",
+        !!chipRule && !/display:\s*inline-flex\s*!important/.test(chipRule[0]) &&
+        /\.dsh-chip-btn\[style\*="display: none"\][\s\S]{0,240}display:\s*none\s*!important/.test(st));
+    check("滚动按钮随消息区/输入区尺寸变化重定位，并有 ResizeObserver 清理",
+        /new ResizeObserver\(\(\) => this\.updateScrollBottomBtn\(\)\)/.test(mainSrc) &&
+        /this\._scrollBtnRO\.observe\(this\.messagesEl\)/.test(mainSrc) &&
+        /this\._scrollBtnRO\.disconnect\(\)/.test(mainSrc));
+    check("发送键使用 Lucide 图标（arrow-up / square）且保留字形降级；meta 行用文字标签替代特殊符号",
+        /setIcon\(this\._sendIcon, name\)/.test(mainSrc) &&
+        /this\._setSendIcon\("arrow-up", "↑"\)/.test(mainSrc) &&
+        /this\._setSendIcon\("square", "■"\)/.test(mainSrc) &&
+        /上下文 \$\{Math\.min\(100/.test(mainSrc) &&
+        !/⏱/.test(mainSrc) && !/◎/.test(mainSrc));
 }
 
 console.log(`\n${pass}/${pass + fail} passed`);
