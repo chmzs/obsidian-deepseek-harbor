@@ -432,7 +432,7 @@ class ServiceManager {
         this.disposed = false;
     }
     async probe() {
-        return tcpProbe(this.opts.port, 3000);
+        return tcpProbe(this.opts.port, 3000, this.opts.probeHost || "127.0.0.1");
     }
     describeOffline() {
         // 桌面版实例的 offline 说明必须指向"打开 App"，不能是"填启动命令"——
@@ -444,9 +444,10 @@ class ServiceManager {
                      : "；也没找到桌面版安装（%LOCALAPPDATA%\\Programs\\DeepSeek Harness）");
         }
         if (this.spawnError) return this.spawnError;
-        if (!this.opts.autoStart) return `127.0.0.1:${this.opts.port} 无服务，且自动启动已关闭`;
+        const where = `${this.opts.probeHost || "127.0.0.1"}:${this.opts.port}`;
+        if (!this.opts.autoStart) return `${where} 无服务，且自动启动已关闭`;
         if (this.spawned) return `DSH 服务已停止（进程退出或端口 ${this.opts.port} 无响应）`;
-        return `127.0.0.1:${this.opts.port} 无服务`;
+        return `${where} 无服务`;
     }
     async ensureOnline() {
         if (await this.probe()) return { kind: "online" };
@@ -4241,18 +4242,51 @@ class DshNativeView extends ItemView {
         msgEl.textContent = message;
         if (withReconnect) {
             const actions = box.createDiv("dsh-overlay-actions");
-            const btn = actions.createEl("button", { cls: "mod-cta" });
-            btn.textContent = "重连";
-            btn.addEventListener("click", () => this.boot());
-            const testBtn = actions.createEl("button", { cls: "dsh-btn" });
-            testBtn.textContent = "诊断 DSH";
-            testBtn.addEventListener("click", () => this.diagnose());
+            (async () => {
+                try {
+                    const off = await this.resolveActiveInstanceForOverlay();
+                    const kind = off && off.kind;
+                    // 自定义服务器（如本机/Tailscale https DSH）未启动时：不自动拉起，给用户一个手动启动按钮
+                    if (kind === "custom" && !(off && off.alive)) {
+                        const startBtn = actions.createEl("button", { cls: "mod-cta" });
+                        startBtn.textContent = "启动 DSH";
+                        startBtn.setAttribute("title", "按设置里的启动命令在本机拉起 dsh web（TLS 证书/私钥由 DSH profile 提供）");
+                        startBtn.addEventListener("click", async () => {
+                            startBtn.disabled = true;
+                            this.showOverlay("正在启动 DSH 服务…", false);
+                            try {
+                                const r = await this.plugin.startCustomDsh();
+                                if (r && r.kind === "online") {
+                                    await this.boot();
+                                } else {
+                                    new Notice("启动 DSH 失败：" + ((r && r.message) || "未知错误"), 8000);
+                                    this.showOverlay("DSH 启动失败：" + ((r && r.message) || "未知错误"), true);
+                                }
+                            } catch (e) {
+                                const msg = e && e.message ? e.message : String(e);
+                                new Notice("启动 DSH 失败：" + msg, 8000);
+                                this.showOverlay("DSH 启动失败：" + msg, true);
+                            }
+                        });
+                    }
+                } catch (_e) {}
+                const btn = actions.createEl("button", { cls: "mod-cta" });
+                btn.textContent = "重连";
+                btn.addEventListener("click", () => this.boot());
+                const testBtn = actions.createEl("button", { cls: "dsh-btn" });
+                testBtn.textContent = "诊断 DSH";
+                testBtn.addEventListener("click", () => this.diagnose());
+            })();
         }
         // 用 class 控制显隐（避免 obsidian 的 show()/hide() 与 CSS display 冲突，导致空 overlay 永久盖住界面）
         this.overlay.addClass("is-visible");
     }
     hideOverlay() {
         if (this.overlay) this.overlay.removeClass("is-visible");
+    }
+    /** 给 overlay 用：当前设置对应的实例是否存活（只探测，不建连）。 */
+    async resolveActiveInstanceForOverlay() {
+        try { return await resolveInstance(this.plugin.settings); } catch (_e) { return null; }
     }
 
     /** 聊天内 wikilink / aliases 点击 → 用 Obsidian 打开对应笔记（sourcePath 取点击时的活动笔记）。 */
@@ -9542,6 +9576,32 @@ class DshNativePlugin extends Plugin {
             try { curType = leaf.view && leaf.view.getViewType ? leaf.view.getViewType() : ""; } catch (_e) {}
             if (curType !== VIEW_TYPE) await leaf.setViewState({ type: VIEW_TYPE, active: true });
             ws.revealLeaf(leaf);
+        }
+    }
+
+    /** 手动点击「启动 DSH」：按启动命令在本机拉起 dsh web（TLS 证书由 profile 提供），
+     *  并在自定义服务器 host:port 上等待 TCP 就绪；不自动调用（仅用户点击触发）。 */
+    async startCustomDsh() {
+        try {
+            const base = this.activeBaseUrl || normalizeServerUrl(this.settings.serverUrl);
+            const u = new URL(base);
+            const port = u.port ? Number(u.port) : (u.protocol === "https:" ? 443 : 80);
+            const host = u.hostname.replace(/^\[|\]$/gu, "");
+            const opts = {
+                ...this.getServiceOpts(),
+                port,
+                probeHost: host,
+                instanceKind: "custom",
+                autoOpenDesktop: false,
+                openDesktop: () => {},
+                autoStart: true, // 手动点击视为授权启动；settings.autoStart 仍保持“不自动启动”
+            };
+            this.serviceManager.opts = opts;
+            if (this.serviceManager.disposed) this.serviceManager.disposed = false;
+            const r = await this.serviceManager.ensureOnline();
+            return r || { kind: "failed", message: "未返回启动结果" };
+        } catch (e) {
+            return { kind: "failed", message: (e && e.message) ? e.message : String(e) };
         }
     }
 

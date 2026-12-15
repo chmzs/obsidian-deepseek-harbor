@@ -437,5 +437,20 @@ const mkApi = (handler) => {
         /function modelDisplayName\(provider, model, name\) \{\s*return String\(name \|\| model \|\| ""\)\.trim\(\);/.test(mainSrc));
 }
 
+// ---- 24. v0.7.36：custom HTTPS 离线时手动「启动 DSH」按钮 ----
+{
+    check("ServiceManager.probe 支持 probeHost；自定义离线显示手动启动按钮（不自动拉起）",
+        /tcpProbe\(this\.opts\.port, 3000, this\.opts\.probeHost \|\| "127\.0\.0\.1"\)/.test(mainSrc) &&
+        /async startCustomDsh\(\)/.test(mainSrc) &&
+        /probeHost: host,\s*instanceKind: "custom"/.test(mainSrc) &&
+        /startBtn\.textContent = "启动 DSH"/.test(mainSrc) &&
+        /if \(kind === "custom" && !\(off && off\.alive\)\)/.test(mainSrc));
+    const sc = (await import("node:fs")).readFileSync(new URL("../main.js", import.meta.url), "utf8");
+    const ensureIdx = sc.indexOf("async ensureServiceOnline()");
+    const customIdx = sc.indexOf('if (picked.kind === "custom")', ensureIdx);
+    check("custom 分支保持不自动启动（仅提示），手动 startCustomDsh 单独走启动命令",
+        customIdx > 0 && /自定义服务器不归插件管/.test(sc.slice(customIdx, customIdx + 300)));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
