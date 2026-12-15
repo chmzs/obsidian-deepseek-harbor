@@ -491,7 +491,9 @@ class ServiceManager {
         const resolved = resolveStartupCommand(this.opts.startupCommand, this.opts.home, this.opts.startupCwd);
         if (resolved.warning) console.warn("[dsh-native] " + resolved.warning);
         this.startupSource = resolved.source;
-        const { command, args } = tokenizeCommand(resolved.command);
+        // 关键：{port} 必须替换成实际端口（之前漏了替换，dsh 收到字面量 "{port}" 不启动 → 等满 120s 超时）
+        const cmdLine = String(resolved.command || "").replace(/\{port\}/g, String(this.opts.port));
+        const { command, args } = tokenizeCommand(cmdLine);
         if (!command) {
             this.spawnError = "启动命令为空，且未自动探测到 DSH 安装；请在设置里填启动命令，或用「一键检测并填入」";
             return;

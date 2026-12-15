@@ -464,5 +464,12 @@ const mkApi = (handler) => {
         /自定义服务器的「启动 DSH」按钮与「重启 DSH 服务」也使用此命令/.test(mainSrc));
 }
 
+// ---- 26. v0.7.38：启动命令 {port} 替换修复 ----
+{
+    check("ServiceManager.start 将 {port} 替换为实际端口后再 tokenize/spawn",
+        /String\(resolved\.command \|\| ""\)\.replace\(\/\\\{port\\\}\/g, String\(this\.opts\.port\)\)/.test(mainSrc) &&
+        /tokenizeCommand\(cmdLine\)/.test(mainSrc));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
