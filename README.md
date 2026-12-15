@@ -116,14 +116,6 @@ DeepSeek Harbor 是一个 Obsidian 桌面插件：它不套网页 iframe，而�
 | 快捷操作 | 在浏览器打开 DSH / 重启 DSH 服务 / 停止 DSH 服务 | 重启/停止仅对旧版或本机自定义服务器生效；桌面版与远程服务器不杀端口 |
 | 高级 | 启动命令 / Vault 路径 / 安装目标目录 / 等待时间 / 独立常驻 / 安装地址 / 鉴权 Token | 通常不用改；启动命令留空即自动探测 |
 
-## 从旧版升级（DeepSeek-Harness Native → DeepSeek Harbor）
-
-v0.8.0 起插件 id 从 `deepseek-harness-native` 改为 `deepseek-harbor`，仓库独立为 `chmzs/obsidian-deepseek-harbor`。
-
-- 新目录 `plugins/deepseek-harbor/` 首次启动时，如果自己的 `data.json` 还不存在，会自动读取旧目录 `plugins/deepseek-harness-native/data.json` 中的设置（服务器地址、CA、模型记忆等）并写回。
-- 保留旧目录直到确认新插件正常，再停用/删除旧插件。
-- 旧插件的 DSH 工作区与会话不受影响（会话存储按 vault/工作区路径关联，不按插件 id）。
-
 ## 开发与回归测试
 
 本仓库无构建链：`main.js` 即源码（CommonJS），`styles.css` 为样式。改完需通过语法检查与回归：
@@ -142,6 +134,6 @@ node scripts/args-audit.mjs
 
 ## 许可证与致谢
 
-[MIT](./LICENSE) © wupang（原 DeepSeek-Harness Native）；DeepSeek Harbor 独立演化与修改 © chmzs。
+[MIT](./LICENSE) © wupang；DeepSeek Harbor © chmzs。
 
-本项目最初衍生自 DeepSeek-Harness Native，2026-12 起独立维护；许可证保留原作者版权声明。DeepSeek、DeepSeek-Harness 与 Obsidian 是其各自所有者的商标。
+DeepSeek、DeepSeek-Harness 与 Obsidian 是其各自所有者的商标。
