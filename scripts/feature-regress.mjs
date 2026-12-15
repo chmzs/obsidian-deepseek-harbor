@@ -480,7 +480,10 @@ const mkApi = (handler) => {
         /args\.splice\(wi \+ 1, 0, "--no-open"\)/.test(mainSrc));
     check("gateway/service-unavailable 启动期重试（最多 40 次 × 500ms）",
         /unavailableTries < 40/.test(mainSrc) &&
-        /return this\.v012Request\(endpoint, args, isRetry, unavailableTries \+ 1\)/.test(mainSrc));
+        /return this\.v012Request\(endpoint, args, isRetry, unavailableTries \+ 1, authTries\)/.test(mainSrc));
+    check("401/403 启动期鉴权重试（最多 40 次 × 500ms，换新 cookie 后重试）",
+        /authTries < 40/.test(mainSrc) &&
+        /return this\.v012Request\(endpoint, args, true, unavailableTries, authTries \+ 1\)/.test(mainSrc));
 }
 
 // ---- 28. v0.7.40：手动停止 DSH 服务 ----

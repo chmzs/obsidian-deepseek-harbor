@@ -1753,8 +1753,8 @@ class DshApi {
         };
     }
 
-    /** v012 POST：{args} 信封 + cookie（401/403 → 重铸一次重试）。 */
-    async v012Request(endpoint, args, isRetry = false, unavailableTries = 0) {
+    /** v012 POST：{args} 信封 + cookie（401/403 → 重铸并退避重试；启动期鉴权 provider 晚于端口监听就绪）。 */
+    async v012Request(endpoint, args, isRetry = false, unavailableTries = 0, authTries = 0) {
         const id = rpcId();
         const envelope = { type: "client-request", rpcId: id, method: endpoint, payload: { args } };
         const url = `${this.baseUrl}/api/${endpoint}`;
@@ -1772,13 +1772,18 @@ class DshApi {
         } catch (e) {
             throw new Error(`DSH RPC ${endpoint} 网络错误：${e && e.message ? e.message : String(e)}`);
         }
-        if ((resp.status === 401 || resp.status === 403) && !isRetry && this.auth) {
+        if (resp.status === 401 || resp.status === 403) {
+            if (!this.auth) throw new Error("DSH 0.1.2+ 认证失败：token 无效或已过期");
             this.auth.invalidate();
             const ok = await this.auth.ensureCookie(this.baseUrl);
             if (!ok) throw new Error("DSH 0.1.2+ 服务器需要授权（token/credentials 均不可用）");
-            return this.v012Request(endpoint, args, true);
-        }
-        if (resp.status === 401 || resp.status === 403) {
+            // DSH 启动期：HTTP 端口先于 host-authentication-token 注册鉴权 provider 开始监听，
+            // 窗口内即使 cookie 正确也返回 401 "unauthorized"（实测最小 profile ~3s）。
+            // 换新 cookie 后短暂退避重试，而不是立刻判「token 无效或已过期」。
+            if (authTries < 40) {
+                await new Promise((r) => setTimeout(r, 500));
+                return this.v012Request(endpoint, args, true, unavailableTries, authTries + 1);
+            }
             throw new Error("DSH 0.1.2+ 认证失败：token 无效或已过期");
         }
         if (resp.status < 200 || resp.status >= 300) {
@@ -1793,7 +1798,7 @@ class DshApi {
         // gateway/service-unavailable。短暂重试而不是立刻判死（workspace/create 等只读/幂等创建安全）。
         if (/gateway\/service-unavailable|is unavailable/.test(err) && unavailableTries < 40) {
             await new Promise((r) => setTimeout(r, 500));
-            return this.v012Request(endpoint, args, isRetry, unavailableTries + 1);
+            return this.v012Request(endpoint, args, isRetry, unavailableTries + 1, authTries);
         }
         throw new Error(`DSH RPC ${endpoint} 失败: ${err}`);
     }
