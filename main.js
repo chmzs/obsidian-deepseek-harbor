@@ -3798,9 +3798,9 @@ function tokenLineOf(tokenUsage) {
     const inputTotal = cacheRead + uncached;
     const output = Number(v.outputTokens) || 0;
     const parts = [];
-    if (inputTotal > 0) parts.push(`缓存 ${Math.round((100 * cacheRead) / inputTotal)}%`);
-    if (inputTotal > 0) parts.push(`输入 ${fmtTokenCount(inputTotal)}`);
-    if (output > 0) parts.push(`输出 ${fmtTokenCount(output)}`);
+    if (inputTotal > 0) parts.push(`📚 ${Math.round((100 * cacheRead) / inputTotal)}%`);
+    if (inputTotal > 0) parts.push(fmtTokenCount(inputTotal));
+    if (output > 0) parts.push(`↓${fmtTokenCount(output)}`);
     return parts.join(" · ");
 }
 /* ==== STATS-PURE-END ==== */
@@ -7753,7 +7753,7 @@ class DshNativeView extends ItemView {
         const elapsed = stats ? "" : this._elapsedText();
         const t = this.diagTokens || "";
         const ratio = contextOccupancyLine(this._contextPressure);
-        const text = [stats || (elapsed ? `已运行 ${elapsed}` : ""), t, ratio].filter(Boolean).join(" · ");
+        const text = [stats ? `⏱ ${stats}` : (elapsed ? `⏱ ${elapsed}` : ""), t, ratio].filter(Boolean).join(" ");
         if (!text) { this.composerMeta.style.display = "none"; return; }
         this.composerMeta.textContent = text;
         this.composerMeta.style.display = "";

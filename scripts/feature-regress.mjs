@@ -512,12 +512,12 @@ const mkApi = (handler) => {
         /new ResizeObserver\(\(\) => this\.updateScrollBottomBtn\(\)\)/.test(mainSrc) &&
         /this\._scrollBtnRO\.observe\(this\.messagesEl\)/.test(mainSrc) &&
         /this\._scrollBtnRO\.disconnect\(\)/.test(mainSrc));
-    check("发送键使用 Lucide 图标（arrow-up / square）且保留字形降级；meta 行用文字标签替代特殊符号",
+    check("发送键使用 Lucide 图标（arrow-up / square）且保留字形降级；meta 行仅上下文改文字标签（其余原 emoji 保留）",
         /setIcon\(this\._sendIcon, name\)/.test(mainSrc) &&
         /this\._setSendIcon\("arrow-up", "↑"\)/.test(mainSrc) &&
         /this\._setSendIcon\("square", "■"\)/.test(mainSrc) &&
         /上下文 \$\{Math\.min\(100/.test(mainSrc) &&
-        !/⏱/.test(mainSrc) && !/◎/.test(mainSrc));
+        /⏱ \$\{stats\}/.test(mainSrc) && /📚 \$\{Math\.round/.test(mainSrc) && !/◎/.test(mainSrc));
 }
 
 console.log(`\n${pass}/${pass + fail} passed`);
