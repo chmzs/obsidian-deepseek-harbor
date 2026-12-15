@@ -350,7 +350,7 @@ const mkApi = (handler) => {
         /dsh-tl-report-head/.test(mainSrc) && /sum\.progress/.test(mainSrc) && /dsh-tl-card/.test(mainSrc));
     check("导出 Markdown：API + 保存到 vault DSH导出/",
         /async getSessionMarkdown\(sessionId\)/.test(mainSrc) && /\/api\/session\.markdown\?sessionId=/.test(mainSrc) &&
-        /async exportSessionMarkdown\(\)/.test(mainSrc) && /const folder = "DSH导出"/.test(mainSrc) && /vault\.create\(path, md\)/.test(mainSrc));
+        /async exportSessionMarkdown\(\)/.test(mainSrc) && /exportFolder/.test(mainSrc) && /vault\.create\(path, md\)/.test(mainSrc));
     check("浏览器打开修复：view 调 plugin.openDshInBrowser，window.open 优先+electron/系统命令兜底",
         /this\.plugin\.openDshInBrowser\(\)/.test(mainSrc) && /const w = window\.open\(url, "_blank"\);/.test(mainSrc) &&
         /electron\.shell\.openExternal\(url\)/.test(mainSrc) && /execFile\("cmd", \["\/c", "start", "", url\]\)/.test(mainSrc));
@@ -387,6 +387,16 @@ const mkApi = (handler) => {
     check("历史快照种 tokenUsage + 底栏无浏览器按钮（恢复图三格式）",
         /this\.diagTokens = tokenLineOf\(tkReal\)/.test(mainSrc) && !/composerMetaOpenBtn/.test(mainSrc) &&
         /add\("在浏览器打开 DSH", "external-link", \(\) => this\.plugin\.openDshInBrowser\(\)\)/.test(mainSrc));
+}
+
+// ---- 20. v0.7.30：导出 Markdown 目录偏好 ----
+{
+    check("导出目录偏好：DEFAULT_SETTINGS.exportFolder + 设置项 + 路径清洗与逐级建目录",
+        /exportFolder: "DSH导出"/.test(mainSrc) &&
+        /setName\("导出 Markdown 保存位置"\)/.test(mainSrc) &&
+        /settings\.exportFolder = v\.trim\(\)/.test(mainSrc) &&
+        /filter\(\(x\) => x && x !== "\." && x !== "\.\."\)\.join\("\/"\) \|\| "DSH导出"/.test(mainSrc) &&
+        /for \(const part of folder\.split\("\/"\)\) \{/.test(mainSrc));
 }
 
 console.log(`\n${pass}/${pass + fail} passed`);

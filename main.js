@@ -110,6 +110,7 @@ const DEFAULT_SETTINGS = {
     authToken: "", // v012 鉴权兜底：手动填启动 token（正常留空——铸 cookie 自动搞定）
     lastWorkspaceId: "", // 上次切换的工作区 id（首次为空 ⇒ 默认用 Obsidian 仓库对应工作区）
     dshWebWikilink: false, // 是否安装极简 DSH Web 双链增强 profile 插件（dsh-obsidian-wikilink）
+    exportFolder: "DSH导出", // 导出会话 Markdown 的 vault 相对目录（可改如 "05_工具/Ob进阶用法"）
 };
 
 /* ====================================================================
@@ -4713,9 +4714,19 @@ class DshNativeView extends ItemView {
             const rawTitle = this._resolveTitle(sRow) || this.sessionId.slice(0, 12);
             const safe = String(rawTitle).replace(/[\\/:*?"<>|\r\n]/g, "_").trim().slice(0, 60) || "session";
             const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-            const folder = "DSH导出";
             const vault = this.app.vault;
-            try { if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder); } catch (_e) { /* 已存在 */ }
+            // 导出位置偏好（vault 相对路径，支持多级目录；清洗 .. 防越界，留空回退 DSH导出）
+            const pref = String((this.plugin && this.plugin.settings && this.plugin.settings.exportFolder) || "").trim().replace(/\\/g, "/");
+            const folder = pref.split("/").map((x) => x.trim()).filter((x) => x && x !== "." && x !== "..").join("/") || "DSH导出";
+            let curDir = "";
+            for (const part of folder.split("/")) {
+                curDir = curDir ? curDir + "/" + part : part;
+                if (!vault.getAbstractFileByPath(curDir)) {
+                    try { await vault.createFolder(curDir); } catch (e) {
+                        if (!vault.getAbstractFileByPath(curDir)) throw new Error("无法创建导出目录 " + curDir + "：" + (e && e.message ? e.message : e));
+                    }
+                }
+            }
             let path = `${folder}/${safe}-${stamp}.md`;
             let n = 1;
             while (vault.getAbstractFileByPath(path)) path = `${folder}/${safe}-${stamp}-${n++}.md`;
@@ -8379,6 +8390,17 @@ class DshNativeSettingTab extends PluginSettingTab {
                 await this.plugin.saveSettings();
             })
         );
+        new Setting(containerEl)
+            .setName("导出 Markdown 保存位置")
+            .setDesc("导出会话为 Markdown 时保存到 vault 内的这个文件夹（相对路径，如 05_工具/Ob进阶用法；留空 = DSH导出）。")
+            .addText((t) =>
+                t.setPlaceholder("DSH导出")
+                    .setValue(this.plugin.settings.exportFolder || "")
+                    .onChange(async (v) => {
+                        this.plugin.settings.exportFolder = v.trim();
+                        await this.plugin.saveSettings();
+                    })
+            );
 
         // ===== 快捷操作（是动作，不是设置项）=====
         new Setting(containerEl).setName("快捷操作").setHeading();
