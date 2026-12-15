@@ -1878,3 +1878,42 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     background: var(--background-modifier-hover) !important;
 }
 .dsh-native-header-top .dsh-title-btn .dsh-chev { color: var(--text-faint); font-size: 11px; }
+
+/* ==== v0.7.34 preset 仅新会话显示在头部 + 引用按钮下放控制条 + 输入框 +20% ==== */
+.dsh-native-header-top .dsh-preset-slot { display: inline-flex; align-items: center; min-width: 0; flex: 0 0 auto; }
+.dsh-native-header-top .dsh-preset-select { max-width: 112px !important; height: 22px; font-size: 11px; padding: 0 4px; }
+.dsh-native-controls .dsh-native-refbtn {
+    margin-left: auto;
+    flex: 0 0 auto;
+    align-self: center;
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--text-normal);
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    line-height: 1.3;
+    max-width: none;
+}
+.dsh-native-controls .dsh-native-refbtn:hover { background: var(--background-modifier-hover); }
+.dsh-native-input { min-height: 46px !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+
+/* ==== v0.7.35 头部纯文字风格统一（高优先级，覆盖主题 button/select 默认样式） ==== */
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn,
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:hover,
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:focus,
+.dsh-native-container .dsh-native-header .dsh-native-header-top select.dsh-preset-select {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    min-height: 0 !important;
+    height: 22px !important;
+    line-height: 22px !important;
+    padding: 0 2px !important;
+}
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn { color: var(--text-normal) !important; font-weight: 500; }
+.dsh-native-container .dsh-native-header .dsh-native-header-top select.dsh-preset-select { color: var(--text-muted) !important; font-size: 11px !important; max-width: 112px !important; }
+.dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:hover { background: var(--background-modifier-hover) !important; }

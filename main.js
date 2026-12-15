@@ -3453,31 +3453,10 @@ function filterModelEntries(entries, query) {
             || String(e.model || "").toLowerCase().includes(q);
     });
 }
-/** 模型显示名：去掉路由渠道前缀（如 easy-cliproxyapi- / workbuddycn-）只留模型名。
- *  例：workbuddycn-deepseek-v4.1-flash → deepseek-v4.1-flash；不改无前缀的规范名。 */
-const MODEL_FAMILY_ROOTS = ["deepseek", "qwen", "glm", "kimi", "gpt", "grok", "mimo", "claude", "gemini", "llama", "mistral", "gemma", "doubao", "ernie", "hunyuan", "minimax"];
-const MODEL_CHANNEL_PREFIXES = ["workbuddycn", "easy-cliproxyapi", "opencode-go", "opencode", "openrouter", "siliconflow"];
+/** 模型显示名：与 DSH Web 一致，直接使用目录返回的 name（无则 model id）；不去渠道前缀，
+ *  否则 EasyCLIProxyAPI 等渠道下多个不同实际模型会被折叠成同名（如多个 deepseek-v4.1-flash）。 */
 function modelDisplayName(provider, model, name) {
-    let out = String(name || model || "").trim();
-    if (!out) return "";
-    const prov = String(provider || "").trim().toLowerCase();
-    if (prov && out.toLowerCase().startsWith(prov + "-")) out = out.slice(prov.length + 1);
-    const low = out.toLowerCase();
-    const startsWithFamily = MODEL_FAMILY_ROOTS.some((r) => low === r || low.startsWith(r + "-") || low.startsWith(r + ".") || low.startsWith(r + "_"));
-    if (!startsWithFamily) {
-        let best = -1;
-        for (const r of MODEL_FAMILY_ROOTS) {
-            const i = low.indexOf("-" + r);
-            if (i > 0 && (best < 0 || i < best)) best = i;
-        }
-        if (best > 0) out = out.slice(best + 1);
-        else {
-            for (const pre of MODEL_CHANNEL_PREFIXES) {
-                if (low.startsWith(pre + "-")) { out = out.slice(pre.length + 1); break; }
-            }
-        }
-    }
-    return out || String(name || model || "").trim();
+    return String(name || model || "").trim();
 }
 /* ==== MODEL-PURE-END ==== */
 
@@ -3932,8 +3911,28 @@ class DshNativeView extends ItemView {
             this.titleText.textContent = "—";
             this.titleChev = this.titleBtn.createSpan("dsh-chev");
             this.titleChev.textContent = "⌄";
-            // 仅展开/收起会话列表；重命名只经 ✎ 图标（对齐 VSCode，双击不再触发改名框）
+            // 仅展开/收起会话列表；内联样式强制去默认按钮框（主题对 button/select 的默认背景在部分主题含 !important）
+            try {
+                const tb = this.titleBtn;
+                const clearBox = () => {
+                    tb.style.setProperty("background", "transparent", "important");
+                    tb.style.setProperty("background-color", "transparent", "important");
+                    tb.style.setProperty("border", "none", "important");
+                    tb.style.setProperty("box-shadow", "none", "important");
+                    tb.style.setProperty("outline", "none", "important");
+                    tb.style.setProperty("min-height", "0", "important");
+                    tb.style.setProperty("height", "22px", "important");
+                    tb.style.setProperty("padding", "0 2px", "important");
+                    tb.style.setProperty("color", "var(--text-normal)", "important");
+                };
+                clearBox();
+                tb.addEventListener("mouseenter", () => tb.style.setProperty("background", "var(--background-modifier-hover)", "important"));
+                tb.addEventListener("mouseleave", clearBox);
+            } catch (_e) {}
             this.titleBtn.addEventListener("click", () => this.toggleSessionList());
+            // v0.7.34：Agent preset 只在「新会话」时显示在标题右侧，发出首条消息后隐藏（不再占底栏）
+            this.presetSlot = headerTop.createSpan("dsh-preset-slot");
+            this.presetSlot.style.display = "none";
         } catch (e) { return fatal("createEl titleBtn", e); }
         // Agent 模式选择（对齐 VSCode PresetPicker：发消息前可切换，发出后锁定 🔒）
         try {
@@ -4105,8 +4104,17 @@ class DshNativeView extends ItemView {
             this.permSelect.addEventListener("change", () => this.switchPermission());
             // 兼容旧字段 permValue（占位符，给 setSession 用）
             this.permValue = this.permSelect;
-            // v0.7.29：Agent 模式（preset）从头部移到控制条右侧（给头部腾空间）
-            try { this.presetSlot = this.controlsBar.createSpan("dsh-preset-slot"); } catch (_e) { /* 非致命 */ }
+            // v0.7.34：引用按钮下放到控制条右侧（原在输入框上方单独一行）
+            try {
+                this.refBtn = this.controlsBar.createEl("button", {
+                    cls: "dsh-chip-btn dsh-native-refbtn",
+                    text: "📎 引用",
+                    attr: { title: "引用当前选区/笔记到输入框（可绑定 Alt+K）", "aria-label": "引用" },
+                });
+                this.refBtn.type = "button";
+                this.refBtn.addEventListener("click", (e) => { e.preventDefault(); this.attachActiveContext(); });
+            } catch (_e) { /* 非致命 */ }
+            // v0.7.27：Agent 模式（preset）从头部移到控制条右侧（给头部腾空间）
             // token 用量行（对齐 VSCode .composer-meta）：控制条下方右对齐小字
             try {
                 this.composerMeta = root.createDiv("dsh-composer-meta");
@@ -4151,17 +4159,6 @@ class DshNativeView extends ItemView {
         this.inputBar = inputBar; // Phase B/@：弹窗锚点，必须挂到 this，否则 showSlashPopup/showAtPopup 因 this.inputBar 为 undefined 直接 return
         // Phase 6：附件 chip 容器（位于 textarea 上方）
         try { this.attachmentsEl = inputBar.createDiv("dsh-native-attachments"); this.attachmentsEl.style.display = "none"; }
-        catch (e) { /* 非致命 */ }
-        // Phase D：引用选区/笔记按钮（等价于 Alt+K 命令），加入输入框作为内容块
-        try {
-            this.refBtn = inputBar.createEl("button", {
-                cls: "dsh-native-refbtn",
-                text: "📎 引用",
-                attr: { title: "引用当前选区/笔记到输入框（可绑定 Alt+K）", "aria-label": "引用" },
-            });
-            this.refBtn.type = "button";
-            this.refBtn.addEventListener("click", (e) => { e.preventDefault(); this.attachActiveContext(); });
-        }
         catch (e) { /* 非致命 */ }
         try {
             this.inputEl = inputBar.createEl("textarea", {
@@ -5259,8 +5256,23 @@ class DshNativeView extends ItemView {
 
     async newSession() {
         if (this._creatingSession) return;
+        // 已有可复用的空白会话：直接切过去（DSH session/create 语义允许复用 blank 会话，免去等待）
+        const cur = (this.sessions || []).find((x) => x.sessionId === this.sessionId);
+        if (cur && cur.blank) { new Notice("当前已是新会话"); return; }
+        const blank = (this.sessions || []).find((x) => x.blank && x.sessionId && x.sessionId !== this.sessionId);
+        if (blank) {
+            this.openSessionAsTab(blank.sessionId);
+            this.updateTitleBtn();
+            return;
+        }
         this._creatingSession = true;
+        // 立即 UI 反馈（DSH 0.3.0 服务端建会话可能耗时数秒）：按钮转「…」+ 常驻提示，完成/失败后恢复
+        const btn = this.newBtn;
+        const prevTitle = btn ? btn.getAttribute("title") : null;
+        let busyNotice = null;
         try {
+            if (btn) { btn.disabled = true; btn.textContent = "…"; btn.setAttribute("title", "正在新建会话…"); btn.style.opacity = "0.6"; }
+            try { busyNotice = new Notice("正在新建会话…", 0); } catch (_e) { busyNotice = null; }
             let ws = this.workspace;
             if (!ws || !ws.workspaceId) {
                 try { ws = await this.resolveInitialWorkspace(); } catch (_e) { ws = null; }
@@ -5281,6 +5293,8 @@ class DshNativeView extends ItemView {
             new Notice("新建会话失败：" + (e && e.message ? e.message : String(e)), 8000);
         } finally {
             this._creatingSession = false;
+            try { if (busyNotice && busyNotice.hide) busyNotice.hide(); } catch (_e) {}
+            if (btn) { btn.disabled = false; btn.textContent = "＋"; btn.style.opacity = ""; if (prevTitle != null) btn.setAttribute("title", prevTitle); }
         }
     }
 
@@ -5327,18 +5341,28 @@ class DshNativeView extends ItemView {
         if (!this.presetSlot) return;
         this.presetSlot.empty();
         const list = (this._presets && Array.isArray(this._presets.presets)) ? this._presets.presets : [];
-        if (list.length === 0) return; // 无目录则整个部件不出现（同 VSCode）
         const s = this.sessions.find((x) => x.sessionId === this.sessionId);
-        const active = (s && s.agentPreset) || (list.find((p) => p.isDefault) || {}).id || "标准";
-        const activeLabel = ((list.find((p) => p.id === active) || {}).name) || active;
-        // DSH 在首轮后锁定组装（agent-preset-locked）：非空白会话只展示 🔒 徽标
-        if (!s || !s.blank) {
-            const chip = this.presetSlot.createSpan("dsh-chip-btn is-locked");
-            chip.textContent = "🔒 " + activeLabel;
-            chip.setAttribute("title", "会话已发过消息，模式已固定");
+        // v0.7.34：preset 只在「新会话（blank）」时可切换 → 其他会话完全隐藏，不占底栏/头部空间
+        if (list.length === 0 || !s || !s.blank) {
+            this.presetSlot.style.display = "none";
             return;
         }
+        this.presetSlot.style.display = "";
+        const active = (s && s.agentPreset) || (list.find((p) => p.isDefault) || {}).id || "标准";
         const sel = this.presetSlot.createEl("select", { cls: "dsh-chip-btn dsh-preset-select" });
+        // 与头部纯文字风格统一：去 select 默认边框/底色（内联 important 防主题覆盖）
+        try {
+            sel.style.setProperty("background", "transparent", "important");
+            sel.style.setProperty("background-color", "transparent", "important");
+            sel.style.setProperty("border", "none", "important");
+            sel.style.setProperty("box-shadow", "none", "important");
+            sel.style.setProperty("outline", "none", "important");
+            sel.style.setProperty("color", "var(--text-muted)", "important");
+            sel.style.setProperty("height", "22px", "important");
+            sel.style.setProperty("min-height", "0", "important");
+            sel.style.setProperty("padding", "0 2px", "important");
+            sel.style.setProperty("font-size", "11px", "important");
+        } catch (_e) {}
         sel.setAttribute("title", "Agent 模式（发消息前可切换，发出后固定）");
         for (const p of list) {
             const o = sel.createEl("option", { value: p.id });
@@ -6285,6 +6309,8 @@ class DshNativeView extends ItemView {
 
         this.lastUserText = text;
         this.inputEl.value = "";
+        // 首条消息发出后会话不再 blank：隐藏头部 preset 选择器（DSH 锁定组装）
+        try { const cs = (this.sessions || []).find((x) => x.sessionId === this.sessionId); if (cs) cs.blank = false; this.renderPresetPicker(); } catch (_e) {}
         // 快照：发送前是否已有正在生成的 turn（steer 模式判断必须用发送前状态，
         // 否则下面 this._running=true 会让 curMode 永远是 steer）
         const wasRunning = !!this._running;

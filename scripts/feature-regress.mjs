@@ -279,12 +279,11 @@ const mkApi = (handler) => {
 
 // ---- 15. v0.7.24：模型显示名 / 头部收拢 / 滚动重置 / IME 守卫 ----
 {
-    check("modelDisplayName 去渠道前缀：workbuddycn-deepseek-v4.1-flash → deepseek-v4.1-flash",
-        T.modelDisplayName("easy-cliproxyapi", "workbuddycn-deepseek-v4.1-flash", "workbuddycn-deepseek-v4.1-flash") === "deepseek-v4.1-flash",
-        T.modelDisplayName("easy-cliproxyapi", "workbuddycn-deepseek-v4.1-flash", "workbuddycn-deepseek-v4.1-flash"));
-    check("modelDisplayName 规范名不变", T.modelDisplayName("deepseek-official", "deepseek-flash", "DeepSeek-V4.1-Flash") === "DeepSeek-V4.1-Flash" && T.modelDisplayName("opencode-go", "qwen3.8-flash", "Qwen3.8 Flash") === "Qwen3.8 Flash");
-    check("modelDisplayName 去 provider 前缀", T.modelDisplayName("easy-cliproxyapi", "easy-cliproxyapi-foo", "easy-cliproxyapi-foo") === "foo");
-    check("modelDisplayName 未知渠道前缀回退去 workbuddycn", T.modelDisplayName("easy-cliproxyapi", "workbuddycn-hy3-x", "workbuddycn-hy3-x") === "hy3-x");
+    check("modelDisplayName 与 DSH Web 一致保留原始模型名（不剥渠道前缀）",
+        T.modelDisplayName("easy-cliproxyapi", "workbuddycn-deepseek-v4.1-flash", "workbuddycn-deepseek-v4.1-flash") === "workbuddycn-deepseek-v4.1-flash" &&
+        T.modelDisplayName("deepseek-official", "deepseek-flash", "DeepSeek-V4.1-Flash") === "DeepSeek-V4.1-Flash" &&
+        T.modelDisplayName("opencode-go", "qwen3.8-flash", "Qwen3.8 Flash") === "Qwen3.8 Flash" &&
+        T.modelDisplayName("easy-cliproxyapi", "traecn-kimi-k3.1-pro", "traecn-kimi-k3.1-pro") === "traecn-kimi-k3.1-pro");
     check("头部布局：子代理/后台任务/工作区在外，服务器设置/时间线/导出/轨迹进 ⋯ 菜单，浏览器打开在底栏",
         /this\.moreBtn = headerTop\.createEl/.test(mainSrc) && /openHeaderMoreMenu\(e\)/.test(mainSrc) &&
         !/this\.subsBtn\.style\.display = "none"/.test(mainSrc) && !/this\.jobsBtn\.style\.display = "none"/.test(mainSrc) &&
@@ -379,8 +378,12 @@ const mkApi = (handler) => {
 
 // ---- 19. v0.7.29：preset 下移 / 归档过滤 / token 种子 ----
 {
-    check("presetSlot 移到 controlsBar（头部不再创建）",
-        /this\.controlsBar\.createSpan\("dsh-preset-slot"\)/.test(mainSrc) && !/headerTop\.createSpan\("dsh-preset-slot"\)/.test(mainSrc));
+    check("presetSlot 在新会话时显示于头部（非空白隐藏），引用按钮移到控制条",
+        /this\.presetSlot = headerTop\.createSpan\("dsh-preset-slot"\)/.test(mainSrc) &&
+        !/this\.controlsBar\.createSpan\("dsh-preset-slot"\)/.test(mainSrc) &&
+        /if \(list\.length === 0 \|\| !s \|\| !s\.blank\) \{/.test(mainSrc) &&
+        /this\.controlsBar\.createEl\("button", \{\s*cls: "dsh-chip-btn dsh-native-refbtn"/.test(mainSrc) &&
+        /this\.presetSlot\.style\.display = "none";/.test(mainSrc));
     check("workspacesOnce / workspace.list 保留 archivedSessionIds（归档会话不进列表）",
         /archivedSessionIds: \(value\.value && value\.value\.archivedSessionIds\) \|\| \[\]/.test(mainSrc) &&
         /return \{ items: res\.items \|\| \[\], archivedSessionIds: res\.archivedSessionIds \|\| \[\] \}/.test(mainSrc) &&
@@ -407,6 +410,31 @@ const mkApi = (handler) => {
         !/headerSpacer/.test(mainSrc) &&
         /\.dsh-native-controls \{[\s\S]{0,120}flex-wrap: nowrap;/.test(stylesSrc) &&
         /\.dsh-native-header-top \.dsh-title-btn \{ flex: 1 1 auto; min-width: 0; max-width: none; \}/.test(stylesSrc));
+}
+
+// ---- 22. v0.7.34：新建会话即时反馈 / preset 仅新会话 / 引用下放 / 输入框加高 ----
+{
+    const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    check("newSession 即时反馈：忙碌按钮 + Notice + 复用 blank 会话",
+        /btn\.textContent = "…"/.test(mainSrc) && /new Notice\("正在新建会话…", 0\)/.test(mainSrc) &&
+        /const blank = \(this\.sessions \|\| \[\]\)\.find\(\(x\) => x\.blank/.test(mainSrc) &&
+        /cur\.blank\) \{ new Notice\("当前已是新会话"\)/.test(mainSrc));
+    check("首条消息后 blank=false 隐藏 preset；输入框 min-height 46px；引用按钮 margin-left:auto",
+        /if \(cs\) cs\.blank = false; this\.renderPresetPicker\(\)/.test(mainSrc) &&
+        /\.dsh-native-input \{ min-height: 46px !important;/.test(st) &&
+        /\.dsh-native-controls \.dsh-native-refbtn \{[\s\S]{0,120}margin-left: auto;/.test(st));
+}
+
+// ---- 23. v0.7.35：头部 title/preset 纯文字风格统一 + 模型名与 DSH Web 一致 ----
+{
+    const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    check("titleBtn/presetSelect 内联 important 去按钮框；CSS 高优先级规则存在",
+        /tb\.style\.setProperty\("border", "none", "important"\)/.test(mainSrc) &&
+        /sel\.style\.setProperty\("background", "transparent", "important"\)/.test(mainSrc) &&
+        /\.dsh-native-container \.dsh-native-header \.dsh-native-header-top button\.dsh-title-btn/.test(st));
+    check("模型目录条目直接用 name（与 DSH Web 一致，不折叠渠道前缀）",
+        /modelDisplayName\(provider, model, m\.name \|\| model\)/.test(mainSrc) &&
+        /function modelDisplayName\(provider, model, name\) \{\s*return String\(name \|\| model \|\| ""\)\.trim\(\);/.test(mainSrc));
 }
 
 console.log(`\n${pass}/${pass + fail} passed`);
