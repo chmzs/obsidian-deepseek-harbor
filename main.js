@@ -3936,8 +3936,6 @@ class DshNativeView extends ItemView {
             this.titleBtn.addEventListener("click", () => this.toggleSessionList());
         } catch (e) { return fatal("createEl titleBtn", e); }
         // Agent 模式选择（对齐 VSCode PresetPicker：发消息前可切换，发出后锁定 🔒）
-        try { this.headerSpacer = headerTop.createDiv("dsh-spacer"); }
-        catch (e) { return fatal("createDiv spacer", e); }
         try {
             this.newBtn = headerTop.createEl("button", { cls: "dsh-icon-btn", attr: { title: "新建会话" } });
             this.newBtn.textContent = "＋";

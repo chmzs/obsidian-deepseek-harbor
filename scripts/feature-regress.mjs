@@ -399,5 +399,14 @@ const mkApi = (handler) => {
         /for \(const part of folder\.split\("\/"\)\) \{/.test(mainSrc));
 }
 
+// ---- 21. v0.7.31：标题宽度 + 控制条单行 ----
+{
+    const stylesSrc = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    check("头部去掉 spacer（标题吃满）+ 控制条 nowrap",
+        !/headerSpacer/.test(mainSrc) &&
+        /\.dsh-native-controls \{[\s\S]{0,120}flex-wrap: nowrap;/.test(stylesSrc) &&
+        /\.dsh-native-header-top \.dsh-title-btn \{ flex: 1 1 auto; min-width: 0; max-width: none; \}/.test(stylesSrc));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
