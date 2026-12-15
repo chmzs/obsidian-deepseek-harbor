@@ -520,5 +520,21 @@ const mkApi = (handler) => {
         /⏱ \$\{stats\}/.test(mainSrc) && /📚 \$\{Math\.round/.test(mainSrc) && !/◎/.test(mainSrc));
 }
 
+// ---- 30. v0.7.45：代码块复制按钮定位 + 分叉线 Lucide 图标统一 ----
+{
+    const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const preRule = /\.dsh-native-messages pre \{[\s\S]*?\n\}/.exec(st);
+    check("消息内 pre 建立定位上下文，Obsidian copy-code-button 绝对定位到右上角且 hover 才显示",
+        /\.dsh-native-messages pre \{[\s\S]{0,200}position:\s*relative\s*!important/.test(st) &&
+        !!preRule && /white-space:\s*pre\s*!important/.test(preRule[0]) && !/pre-wrap/.test(preRule[0]) &&
+        /\.dsh-native-messages pre > button\.copy-code-button \{[\s\S]{0,260}position:\s*absolute\s*!important/.test(st) &&
+        /top:\s*6px\s*!important/.test(st) &&
+        /pre:hover > button\.copy-code-button[\s\S]{0,80}opacity:\s*1/.test(st));
+    check("回合分叉线按钮与会话列表统一用 Lucide git-fork 图标（无 ⑂ 字符）",
+        /setIcon\(fkIcon, "git-fork"\)/.test(mainSrc) &&
+        /dsh-fork-label/.test(mainSrc) &&
+        !/⑂/.test(mainSrc));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

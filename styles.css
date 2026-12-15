@@ -2130,3 +2130,116 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     color: #fff !important;
     opacity: 1 !important;
 }
+
+/* ==== v0.7.45 消息内代码块渲染 + 分叉线图标统一 ==== */
+/* 消息区 Markdown 容器没有 .markdown-rendered 类 → Obsidian 的 pre/copy-code-button 规则不生效，
+   导致复制按钮退化成 pre 内静态 inline 灰块压在原文字上。这里在消息作用域内补全。 */
+.dsh-native-messages pre {
+    position: relative !important;
+    margin: 0.6em 0;
+    padding: 10px 12px;
+    background: var(--code-background) !important;
+    border: 1px solid var(--background-modifier-border) !important;
+    border-radius: 8px !important;
+    box-shadow: none;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    white-space: pre !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    tab-size: 4;
+    font-family: var(--font-monospace, monospace);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-normal);
+}
+.dsh-native-messages pre > code {
+    display: block;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    color: var(--text-normal);
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: inherit;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+.dsh-native-messages pre > button.copy-code-button {
+    position: absolute !important;
+    top: 6px !important;
+    right: 6px !important;
+    bottom: auto !important;
+    left: auto !important;
+    inset-inline-end: 6px !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    width: 24px !important;
+    height: 24px !important;
+    min-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--background-modifier-border) !important;
+    border-radius: 6px !important;
+    background: var(--background-primary) !important;
+    box-shadow: none !important;
+    color: var(--text-muted) !important;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+    cursor: pointer;
+    z-index: 2;
+}
+.dsh-native-messages pre:hover > button.copy-code-button,
+.dsh-native-messages pre:focus-within > button.copy-code-button {
+    opacity: 1;
+    visibility: visible;
+}
+.dsh-native-messages pre > button.copy-code-button:hover {
+    background: var(--background-modifier-hover) !important;
+    color: var(--text-normal) !important;
+}
+.dsh-native-messages pre > button.copy-code-button svg {
+    width: 14px !important;
+    height: 14px !important;
+    stroke-width: 2;
+}
+
+/* 分叉线按钮：与会话列表行操作同款 Lucide git-fork 图标；去掉主题默认按钮灰框 */
+.dsh-native-container .dsh-fork-divider-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--text-faint) !important;
+    font-size: 11px;
+    line-height: 16px;
+    padding: 2px 6px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+.dsh-native-container .dsh-fork-divider-btn:hover {
+    color: var(--text-normal) !important;
+    background: var(--background-modifier-hover) !important;
+}
+.dsh-native-container .dsh-fork-divider-btn .dsh-fork-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    flex: none;
+}
+.dsh-native-container .dsh-fork-divider-btn .dsh-fork-icon svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2;
+}

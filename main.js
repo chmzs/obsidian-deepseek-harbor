@@ -7337,7 +7337,12 @@ class DshNativeView extends ItemView {
             const divider = bubble.createDiv("dsh-fork-divider");
             const line = divider.createDiv("dsh-fork-divider-line");
             const fk = line.createEl("button", { cls: "dsh-fork-divider-btn", attr: { title: "从本轮结束处分叉出新会话" } });
-            fk.textContent = "⑂ 第 " + turn.turnNo + " 轮";
+            // 与会话列表行操作统一用 Lucide git-fork 图标（不再用字符叉线符号，字体缺字/大小不齐）
+            try {
+                const fkIcon = fk.createSpan({ cls: "dsh-fork-icon" });
+                setIcon(fkIcon, "git-fork");
+                fk.createSpan({ cls: "dsh-fork-label", text: "第 " + turn.turnNo + " 轮" });
+            } catch (_e) { fk.textContent = "第 " + turn.turnNo + " 轮"; }
             fk.addEventListener("click", () => this.forkSessionRowAt(this.sessionId, turn.lastSeq));
         }
         if (turn && turn.turnNo !== undefined) bubble.dataset.turnNo = String(turn.turnNo);
