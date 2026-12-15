@@ -4699,6 +4699,7 @@ class DshNativeView extends ItemView {
         const add = (title, icon, fn) => menu.addItem((it) => it.setTitle(title).setIcon(icon).onClick(fn));
         add("服务器设置", "settings", () => this.openSettingsSheet());
         add("重启 DSH 服务", "refresh-cw", () => this.plugin.restartService());
+        add("停止 DSH 服务", "square", () => this.plugin.stopService());
         add("在浏览器打开 DSH", "external-link", () => this.plugin.openDshInBrowser());
         add("时间线", "clock", () => this.openTimelineSheet());
         add("导出会话为 Markdown", "download", () => this.exportSessionMarkdown());
@@ -8529,6 +8530,13 @@ class DshNativeSettingTab extends PluginSettingTab {
                 b.setDisabled(false);
             })
         );
+        new Setting(containerEl).setName("停止 DSH 服务").setDesc("关闭本机 DSH 进程（旧版 dsh web 或本机/Tailscale 自定义 HTTPS 服务器）；桌面版 App 与远程服务器不会关闭。").addButton((b) =>
+            b.setButtonText("停止").onClick(async () => {
+                b.setDisabled(true);
+                await this.plugin.stopService();
+                b.setDisabled(false);
+            })
+        );
         // ===== 高级：技术设置，默认收起（对齐 dsh-vscode 的「高级（服务器设置）」）=====
         // 说明：Obsidian 没有原生"折叠分组"，用 <details> 实现；代价是设置搜索命中
         // 高级项时不会自动展开（已知取舍，写在 docs 里）。
@@ -9633,6 +9641,45 @@ class DshNativePlugin extends Plugin {
             return r || { kind: "failed", message: "未返回启动结果" };
         } catch (e) {
             return { kind: "failed", message: (e && e.message) ? e.message : String(e) };
+        }
+    }
+
+    /** 手动停止本机 DSH 进程：旧版 dsh web 或本机/Tailscale 自定义服务器；桌面版 App 与远程服务器不关闭。 */
+    async stopService() {
+        const kind = this.activeKind || "legacy";
+        if (kind === "desktop") {
+            new Notice("桌面版 App 不由插件关闭，请在系统中退出 DeepSeek-Harness");
+            return;
+        }
+        let host = "127.0.0.1";
+        let port = this.activePort || this.settings.port;
+        if (kind === "custom") {
+            let u = null;
+            try { u = new URL(this.activeBaseUrl || normalizeServerUrl(this.settings.serverUrl)); } catch (_e) { u = null; }
+            if (!u) { new Notice("无法解析自定义服务器地址，停止失败"); return; }
+            host = u.hostname.replace(/^\[|\]$/gu, "");
+            port = u.port ? Number(u.port) : (u.protocol === "https:" ? 443 : 80);
+            if (!isLocalServerHost(host)) {
+                new Notice("当前连的是远程自定义服务器 " + this.activeBaseUrl + "，插件不会关闭它");
+                return;
+            }
+        }
+        new Notice("正在停止 DSH 服务…");
+        await killPort(port);
+        try { this.serviceManager.dispose(); } catch (_e) {}
+        try { this.serviceManager.reset(); } catch (_e) {}
+        new Notice("已停止 DSH 服务（" + host + ":" + port + "）");
+        const view = this.getView();
+        if (view) {
+            try { if (view.closeWs) view.closeWs(); } catch (_e) {}
+            try {
+                if (kind === "custom") {
+                    if (view.boot) await view.boot(); // custom 分支不会自动拉起 → 显示离线 overlay + 「启动 DSH」按钮
+                } else {
+                    if (view.setStatus) view.setStatus("offline");
+                    if (view.showOverlay) view.showOverlay("DSH 服务已停止（" + host + ":" + port + "）——点「重连」重新检测或重新启动", true);
+                }
+            } catch (_e) {}
         }
     }
 

@@ -483,5 +483,16 @@ const mkApi = (handler) => {
         /return this\.v012Request\(endpoint, args, isRetry, unavailableTries \+ 1\)/.test(mainSrc));
 }
 
+// ---- 28. v0.7.40：手动停止 DSH 服务 ----
+{
+    check("stopService 仅停止本机（custom 远程/desktop 拒绝）；⋯ 菜单与设置页有停止按钮",
+        /async stopService\(\)/.test(mainSrc) &&
+        /远程自定义服务器.*插件不会关闭它/.test(mainSrc) &&
+        /桌面版 App 不由插件关闭/.test(mainSrc) &&
+        /add\("停止 DSH 服务", "square", \(\) => this\.plugin\.stopService\(\)\)/.test(mainSrc) &&
+        /setName\("停止 DSH 服务"\)/.test(mainSrc) &&
+        /await killPort\(port\);[\s\S]{0,200}已停止 DSH 服务/.test(mainSrc));
+}
+
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
