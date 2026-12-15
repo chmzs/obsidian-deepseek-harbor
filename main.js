@@ -4233,15 +4233,22 @@ class DshNativeView extends ItemView {
     showOverlay(message, withReconnect) {
         if (!this.overlay) return;
         this.overlay.empty();
-        const msgEl = this.overlay.createEl("div", { cls: "dsh-native-msg" });
+        const box = this.overlay.createDiv("dsh-overlay-box" + (withReconnect ? " is-error" : " is-loading"));
+        if (!withReconnect) {
+            const logo = box.createDiv("dsh-overlay-logo");
+            try { logo.innerHTML = DSH_WHALE_SVG; } catch (_e) {}
+            box.createDiv("dsh-overlay-spinner");
+            box.createDiv("dsh-overlay-title").textContent = "DeepSeek Harness";
+        }
+        const msgEl = box.createEl("div", { cls: "dsh-native-msg" });
         msgEl.textContent = message;
         if (withReconnect) {
-            const btn = this.overlay.createEl("button", { cls: "mod-cta" });
+            const actions = box.createDiv("dsh-overlay-actions");
+            const btn = actions.createEl("button", { cls: "mod-cta" });
             btn.textContent = "重连";
             btn.addEventListener("click", () => this.boot());
-            const testBtn = this.overlay.createEl("button", { cls: "dsh-btn" });
+            const testBtn = actions.createEl("button", { cls: "dsh-btn" });
             testBtn.textContent = "诊断 DSH";
-            testBtn.style.marginLeft = "8px";
             testBtn.addEventListener("click", () => this.diagnose());
         }
         // 用 class 控制显隐（避免 obsidian 的 show()/hide() 与 CSS display 冲突，导致空 overlay 永久盖住界面）
@@ -5251,11 +5258,30 @@ class DshNativeView extends ItemView {
     }
 
     async newSession() {
-        const s = await this.api.createSession(this.workspace);
-        this.sessions.unshift({ sessionId: s.sessionId, title: "新会话", blank: true });
-        this.openSessionAsTab(s.sessionId);
-        this.updateTitleBtn();
-        void this.applyModelMemory(s.sessionId);
+        if (this._creatingSession) return;
+        this._creatingSession = true;
+        try {
+            let ws = this.workspace;
+            if (!ws || !ws.workspaceId) {
+                try { ws = await this.resolveInitialWorkspace(); } catch (_e) { ws = null; }
+                if (ws && ws.workspaceId) this.workspace = ws;
+            }
+            if (!ws || !ws.workspaceId) throw new Error("工作区尚未就绪，请稍候重试");
+            const s = await this.api.createSession(ws);
+            const sid = s && (s.sessionId || (s.session && s.session.sessionId));
+            if (!sid) throw new Error("session/create 未返回 sessionId");
+            this.sessions = this.sessions || [];
+            if (!this.sessions.some((x) => x.sessionId === sid)) {
+                this.sessions.unshift({ sessionId: sid, title: "新会话", blank: true, ...(s.agentPreset ? { agentPreset: s.agentPreset } : {}) });
+            }
+            this.openSessionAsTab(sid);
+            this.updateTitleBtn();
+            void this.applyModelMemory(sid);
+        } catch (e) {
+            new Notice("新建会话失败：" + (e && e.message ? e.message : String(e)), 8000);
+        } finally {
+            this._creatingSession = false;
+        }
     }
 
     // v0.5.2 对齐：新建会话时主动应用本工作区记忆的默认模型（宿主原生行为是全局最近一次
@@ -9449,17 +9475,47 @@ class DshNativePlugin extends Plugin {
     }
 
     async activateView() {
-        const { workspace } = this.app;
-        // v0.7.28：每次从 ribbon/命令打开都在右侧栏新建分栏（split），不复用已有的那个叶
+        const ws = this.app.workspace;
+        // v0.7.32：在右侧栏「最上方 tab 组」打开（与 链接/日历 等图标同一行 tab），不再新开分栏/堆到底部。
+        const rightLeaves = [];
+        try {
+            ws.iterateAllLeaves((l) => {
+                try {
+                    const el = l && l.view && l.view.containerEl;
+                    if (el && el.closest && el.closest(".mod-right-split")) rightLeaves.push(l);
+                } catch (_e) {}
+            });
+        } catch (_e) {}
+        const topOf = (l) => { try { return l.view.containerEl.closest(".workspace-tabs").getBoundingClientRect().top; } catch (_e) { return 1e9; } };
+        rightLeaves.sort((a, b) => topOf(a) - topOf(b));
+        const top = rightLeaves[0] || null;
         let leaf = null;
-        const anchor = workspace.getRightLeaf(false);
-        if (anchor && typeof anchor.split === "function") {
-            try { leaf = anchor.split("vertical"); } catch (_e) { leaf = null; }
+        if (top) {
+            const topParent = top.parent || null;
+            const existing = rightLeaves.find((l) => {
+                try { return l.view && l.view.getViewType && l.view.getViewType() === VIEW_TYPE && (!topParent || l.parent === topParent); }
+                catch (_e) { return false; }
+            });
+            if (existing) {
+                leaf = existing;
+            } else {
+                const parent = top.parent;
+                if (parent && typeof ws.createLeafInParent === "function") {
+                    try { leaf = ws.createLeafInParent(parent, (parent.children || []).length); } catch (_e) { leaf = null; }
+                }
+                if (!leaf && typeof top.split === "function") {
+                    try { leaf = top.split("vertical", true); } catch (_e) { leaf = null; }
+                }
+            }
         }
-        if (!leaf) leaf = workspace.getRightLeaf(true);
+        if (!leaf) {
+            try { leaf = ws.getRightLeaf(true); } catch (_e) { leaf = null; }
+        }
         if (leaf) {
-            await leaf.setViewState({ type: VIEW_TYPE, active: true });
-            workspace.revealLeaf(leaf);
+            let curType = "";
+            try { curType = leaf.view && leaf.view.getViewType ? leaf.view.getViewType() : ""; } catch (_e) {}
+            if (curType !== VIEW_TYPE) await leaf.setViewState({ type: VIEW_TYPE, active: true });
+            ws.revealLeaf(leaf);
         }
     }
 

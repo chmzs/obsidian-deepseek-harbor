@@ -370,9 +370,10 @@ const mkApi = (handler) => {
 
 // ---- 18. v0.7.28：ribbon 打开在右侧栏新建分栏 ----
 {
-    check("activateView 每次在右侧栏 split 新分栏而不是复用已有叶",
-        /const anchor = workspace\.getRightLeaf\(false\);/.test(mainSrc) &&
-        /leaf = anchor\.split\("vertical"\)/.test(mainSrc) &&
+    check("activateView 在右侧栏最上方 tab 组打开（createLeafInParent 追加 tab / split before 兜底）",
+        /closest\("\.mod-right-split"\)/.test(mainSrc) &&
+        /ws\.createLeafInParent\(parent, \(parent\.children \|\| \[\]\)\.length\)/.test(mainSrc) &&
+        /top\.split\("vertical", true\)/.test(mainSrc) &&
         !/let leaf = workspace\.getLeavesOfType\(VIEW_TYPE\)\[0\];/.test(mainSrc));
 }
 
