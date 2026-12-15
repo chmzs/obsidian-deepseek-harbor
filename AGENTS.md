@@ -92,7 +92,7 @@
 - **args 审计的解析要跟 DSH 描述符格式走**（2026-10-19 实测）：0.2.1（hostProtocol 4）起 `dsh-api-remotes/lib/client.js` 的描述符是对象字面量（`"session/list": { parameters:[{name, wire?}] }`），不再是 0.2.0 的 `id: "pkg#ep"` 形式；解析器已双格式兼容，否则整屏"网关无此端点"的**假红**。跑桌面版 asar 必须用 Electron 当 node（见下）。
 - **真机验证脚本**（`D:\02-bywork\tmp-plugin-debug\`，抓包用、非交付物）：`verify-v073.mjs`（一次跑完：多步正文还原 + 会话真实模型 vs 全局默认 + token 口径；自建临时会话并自动删除）、`live.mjs`（新会话发一条→实时流+快照两条路径跑插件 fold）、`shape.mjs`（快照事件形状 + fold 结果）、`order.mjs <sid>`（任意会话事件次序）、`scan-shapes.mjs`（全库会话正文存储形态统计）、`model-probe{,2}.mjs`（模型契约探针：catalog/modelSelection/回执）、`wsgroup.mjs`（服务器契约 A/B：cwd=未分组 / workspaceId=已分组）、`wsgroup-plugin-e2e.cjs` + `obsidian-stub.cjs`（真代码路径端到端；已固化为交付用的 `scripts/wsgroup-regress.mjs`）、`patch-wsgroup{,2}.mjs`（带「旧串恰好出现一次」断言的补丁脚本）。
 - **测试残留清理（v0.7.5 起，`scripts/session-purge.mjs`）**：DSH **没有删除会话的 API**，只有 `workspace/archiveSession`＝侧栏隐藏，文件照旧留在 `~/.dsh/sessions/--<cwd slug>--/session-<id>/` 与 `~/.dsh/storages/session_projcache/sessions/`。所以「跑完不留残留」＝**归档 + 删文件**两件事，缺一不可；建会话的回归（`execute-regress` / `wsgroup-regress`）收尾都已内建 `purgeSessionFiles(sid)` 并断言 `logDirOf(sid) === null`。归档集里的 id 会留下——无害，DSH 本就容忍「有归档 id、盘上无文件」的历史条目（写那个文件要停宿主，不值得）。**教训**：v0.7.4 之前本仓库回归只归档不删文件，VSCode 仓库的 `smoke.mjs` 连归档都没做 → 用户侧的表现是「DSH 未分组里莫名多出两个测试会话」。全球清扫用 `D:\02-bywork\tmp-plugin-debug\session-cleanup.mjs`（`stale` 列可疑残留 / `purge <id...>` 删 / `ghosts`+`sweep` 清无主投影缓存——运行中的宿主会把热会话的缓存重写回来，那份是纯派生垃圾）。
-- 对齐基准是 vscode 插件仓库 `D:\03-Projects\Plugins\dsh-vscode`（webview/src 是视觉与行为规格的权威；`CHANGELOG.md` 顶部是它最近的行为变更，同步前先比对现状，只补真缺口）。**当前进展**：v0.7.5 对齐到 VSCode **v0.18.5**（`commands/execute` 参数改名、启动命令「显式优先 + 自动探测 + 陈旧值绕过」、args 审计脚本）；**v0.7.6 补上 VSCode 0.21.x 的三项可迁移修正**——①设置页信息架构（人话在前 + 技术项进「高级」默认收起 + 去掉"插件作者"噪音行）②会话级权限归属（见上）③版本指纹 `BUILD_TAG` 改为取自 `manifest.json` 的版本（旧实现硬编码 `v0.7.0`，装 0.7.5 也显示 0.7.0 —— 指纹本身成了误导源）；**v0.7.7 补上 VSCode 0.19.0 的实例选择**（见上「实例选择」：auto 优先附身桌面版，旧 CLI 3080 退为次选；这在旧 CLI 被删除后是**唯一的活路**）；**v0.7.9 对齐 VSCode 0.21.4 的端口运行时发现**（DSH 0.2.1 起桌面版端口每次启动都变：tasklist+netstat 快路径 + PowerShell 兜底；打开 App 后等重新发现；`which-port`/`instance-live` 回归；args-audit 双格式解析）；**v0.7.10 对齐 VSCode 的转录显示两处**——注入帧按 `source.kind` 整条丢弃（不再显示 runtime-context/time-context 等注入）、历史回放绕过文本去重（自己的消息在对账重建后不再消失）；**v0.7.11 批次2（消息级对齐）**——同轮连续工具合并成「工具组 · N 步」、活动卡补状态圈/工具分类图标/子代理·编辑徽标、助手气泡去掉 role 行、回合分叉线「第 N 轮」+操作条只留复制、用户消息附件 chip、图片点击放大、跨会话审批/提问来源徽标与方案审阅样式、审批 outcome 修为 `allowed-once`（旧值 `allowed` 会被网关拒）。**仍未对齐**：VSCode 0.19.5–0.20.6 的整套 UI 重构（单行头部 + 单一抽屉域 tab + 状态胶囊 + 工具组折叠 + 会话筛选 chip + 窄档媒体查询）；本插件头部目前仍是「状态点 + 标题 + ✎ + 预设 + 7 个图标按钮」的旧布局 —— 那是批次3，独立工程，动工前先出方案。
+- **独立演化（v0.7.45 起）**：本仓库已脱离上游 `wuruihi/obsidian-deepseek-harness-native`（本地 `upstream` remote 已移除，不再同步/合并上游）；版本号、发布与质量门禁由本仓库自管，release 目标为 `chmzs/obsidian-deepseek-harness-native`。VSCode 插件 `D:\03-Projects\Plugins\dsh-vscode` 仅作可选参考，不再是必须对齐的规格。此前 v0.7.5–v0.7.11 等对齐记录仅作历史，见 git log。
 
 ## 发版流程（每次改完顺手做，缺一不可）
 
@@ -104,7 +104,7 @@ Obsidian 的更新机制只认 GitHub Release——光 push 代码用户拉不�
 4. `git tag <版本号>`（裸版本号，无 v 前缀，如 `0.1.9`）+ `git push origin <版本号>`
 5. 用 GitHub REST API 创建 Release（tag 与 manifest 版本号精确一致），上传三个附件：`main.js`、`manifest.json`、`styles.css`
    - 认证：`"url=https://github.com" | git credential fill` 取凭据管理器里的令牌（仅内存使用，不打印、不落盘）；本机无 gh CLI
-   - 创建：`POST /repos/wuruihi/obsidian-deepseek-harness-native/releases`
+   - 创建：`POST /repos/chmzs/obsidian-deepseek-harness-native/releases`
    - 传附件：`POST uploads.github.com/.../releases/{id}/assets?name=<文件>`，Content-Type `application/octet-stream`
 6. GET Release 核验：非 draft、非 prerelease、三附件齐全
 
