@@ -1917,3 +1917,141 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 .dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn { color: var(--text-normal) !important; font-weight: 500; }
 .dsh-native-container .dsh-native-header .dsh-native-header-top select.dsh-preset-select { color: var(--text-muted) !important; font-size: 11px !important; max-width: 112px !important; }
 .dsh-native-container .dsh-native-header .dsh-native-header-top button.dsh-title-btn:hover { background: var(--background-modifier-hover) !important; }
+
+/* ==== v0.7.42 底部输入区 / 控件条 UI 精修 ==== */
+/* 1) 控制条：轻量胶囊 chip（覆盖主题默认按钮的灰色厚框/渐变），统一高度、字号与 hover */
+.dsh-native-container .dsh-native-controls {
+    gap: 6px;
+    padding: 4px 10px 6px;
+    align-items: center;
+}
+.dsh-native-container .dsh-native-controls .dsh-chip-btn {
+    box-sizing: border-box;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    padding: 0 10px !important;
+    display: inline-flex !important;
+    align-items: center;
+    border: none !important;
+    border-radius: 999px !important;
+    background: rgba(128, 128, 128, 0.10) !important;
+    background: color-mix(in srgb, var(--background-modifier-hover) 65%, transparent) !important;
+    box-shadow: none !important;
+    color: var(--text-muted) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    line-height: 24px !important;
+    letter-spacing: 0.1px;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+.dsh-native-container .dsh-native-controls .dsh-chip-btn:hover:not(:disabled) {
+    background: var(--background-modifier-hover) !important;
+    color: var(--text-normal) !important;
+}
+.dsh-native-container .dsh-native-controls .dsh-chip-btn:focus-visible {
+    outline: 1px solid var(--interactive-accent) !important;
+    outline-offset: 1px;
+}
+.dsh-native-container .dsh-native-controls .dsh-chip-btn:disabled {
+    opacity: 0.5 !important;
+    cursor: not-allowed;
+}
+/* 引导（steer）激活态：柔和主色胶囊，替代整块实色 */
+.dsh-native-container .dsh-native-controls .dsh-chip-btn.is-on {
+    background: rgba(88, 101, 242, 0.14) !important;
+    background: color-mix(in srgb, var(--interactive-accent) 16%, transparent) !important;
+    color: var(--text-accent) !important;
+}
+
+/* 2) 下拉（权限 / 思考强度）：去原生边框，自带细 chevron，宽度按中文短标签收紧 */
+.dsh-native-container .dsh-native-controls select.dsh-chip-btn {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    padding: 0 20px 0 10px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 7px center !important;
+    background-size: 9px 9px !important;
+    text-align: left;
+    text-align-last: left;
+}
+.dsh-native-container .dsh-native-controls .dsh-perm-select { max-width: 132px !important; }
+.dsh-native-container .dsh-native-controls .dsh-effort-select { max-width: 96px !important; }
+
+/* 3) 模型按钮：inline-block 让 text-overflow 真正生效（flex 居中裁切会两边一起截断），
+ *    放宽到 210px 并在溢出时显示省略号，完整 provider/model 仍在 title 里。 */
+.dsh-native-container .dsh-native-controls .dsh-model-btn {
+    display: inline-block !important;
+    flex: 0 1 auto;
+    min-width: 0 !important;
+    max-width: 210px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-align: left;
+    line-height: 24px !important;
+    color: var(--text-normal) !important;
+}
+
+/* 4) 引用按钮：右侧轻量入口，Lucide 纸夹图标替代 emoji */
+.dsh-native-container .dsh-native-controls .dsh-native-refbtn {
+    margin-left: auto !important;
+    flex: 0 0 auto;
+    gap: 4px;
+    padding: 0 8px !important;
+    background: transparent !important;
+    color: var(--text-muted) !important;
+}
+.dsh-native-container .dsh-native-controls .dsh-native-refbtn:hover {
+    background: var(--background-modifier-hover) !important;
+    color: var(--text-normal) !important;
+}
+.dsh-native-controls .dsh-native-refbtn .dsh-ref-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    flex: none;
+}
+.dsh-native-controls .dsh-native-refbtn .dsh-ref-icon svg {
+    width: 13px;
+    height: 13px;
+    stroke-width: 2;
+}
+
+/* 5) 发送按钮：圆形 FAB；空输入时透明淡显，有内容时主色实心，运行中红色停止 */
+.dsh-native-container .dsh-native-inputbar .dsh-native-send {
+    border: none !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+    background: var(--interactive-accent) !important;
+    color: var(--text-on-accent) !important;
+    opacity: 1;
+    transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease, filter 120ms ease;
+}
+.dsh-native-container .dsh-native-inputbar .dsh-native-send:hover:not(.is-disabled):not(.is-stop) {
+    filter: brightness(1.1);
+}
+.dsh-native-container .dsh-native-inputbar .dsh-native-send.is-disabled {
+    background: transparent !important;
+    color: var(--text-faint) !important;
+    opacity: 0.55 !important;
+    box-shadow: none !important;
+}
+.dsh-native-container .dsh-native-inputbar .dsh-native-send.is-stop {
+    background: #d92d20 !important;
+    color: #fff !important;
+}
+.dsh-native-container .dsh-native-input:focus {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 22%, transparent) !important;
+}
+
+/* 6) 用量行：底部呼吸空间，避免贴边/被裁切 */
+.dsh-native-container .dsh-composer-meta {
+    padding: 2px 10px 8px;
+    line-height: 1.4;
+    letter-spacing: 0.1px;
+}

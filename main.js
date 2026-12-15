@@ -1753,8 +1753,9 @@ class DshApi {
         };
     }
 
-    /** v012 POST：{args} 信封 + cookie（401/403 → 重铸并退避重试；启动期鉴权 provider 晚于端口监听就绪）。 */
-    async v012Request(endpoint, args, isRetry = false, unavailableTries = 0, authTries = 0) {
+    /** v012 POST：{args} 信封 + cookie（401/403 → 重铸一次重试；请求期鉴权失败快速报错）。
+     *  DSH 启动期鉴权 provider 晚于端口监听的窗口由连接期 waitForAuthReady 兜住，不在此处重试。 */
+    async v012Request(endpoint, args, isRetry = false, unavailableTries = 0) {
         const id = rpcId();
         const envelope = { type: "client-request", rpcId: id, method: endpoint, payload: { args } };
         const url = `${this.baseUrl}/api/${endpoint}`;
@@ -1773,16 +1774,11 @@ class DshApi {
             throw new Error(`DSH RPC ${endpoint} 网络错误：${e && e.message ? e.message : String(e)}`);
         }
         if (resp.status === 401 || resp.status === 403) {
-            if (!this.auth) throw new Error("DSH 0.1.2+ 认证失败：token 无效或已过期");
-            this.auth.invalidate();
-            const ok = await this.auth.ensureCookie(this.baseUrl);
-            if (!ok) throw new Error("DSH 0.1.2+ 服务器需要授权（token/credentials 均不可用）");
-            // DSH 启动期：HTTP 端口先于 host-authentication-token 注册鉴权 provider 开始监听，
-            // 窗口内即使 cookie 正确也返回 401 "unauthorized"（实测最小 profile ~3s）。
-            // 换新 cookie 后短暂退避重试，而不是立刻判「token 无效或已过期」。
-            if (authTries < 40) {
-                await new Promise((r) => setTimeout(r, 500));
-                return this.v012Request(endpoint, args, true, unavailableTries, authTries + 1);
+            if (this.auth && !isRetry) {
+                this.auth.invalidate();
+                const ok = await this.auth.ensureCookie(this.baseUrl);
+                if (!ok) throw new Error("DSH 0.1.2+ 服务器需要授权（token/credentials 均不可用）");
+                return this.v012Request(endpoint, args, true, unavailableTries);
             }
             throw new Error("DSH 0.1.2+ 认证失败：token 无效或已过期");
         }
@@ -1798,7 +1794,7 @@ class DshApi {
         // gateway/service-unavailable。短暂重试而不是立刻判死（workspace/create 等只读/幂等创建安全）。
         if (/gateway\/service-unavailable|is unavailable/.test(err) && unavailableTries < 40) {
             await new Promise((r) => setTimeout(r, 500));
-            return this.v012Request(endpoint, args, isRetry, unavailableTries + 1, authTries);
+            return this.v012Request(endpoint, args, isRetry, unavailableTries + 1);
         }
         throw new Error(`DSH RPC ${endpoint} 失败: ${err}`);
     }
@@ -3520,6 +3516,20 @@ function permissionIdOf(p) {
     }
     return null;
 }
+/** 权限预设 id → 界面显示名。DSH 目录里 name 与 value 同为英文 id，已知预设给中文短标签；
+ *  未知预设优先用服务端给的 label（不同才用），否则回显原 id。value 始终仍是 id。 */
+const PERMISSION_DISPLAY_NAMES = Object.freeze({
+    "read-only": "只读",
+    "workspace-write": "工作区可写",
+    "danger-full-access": "完全访问",
+    "auto": "自动",
+});
+function permissionDisplayLabel(id, fallback) {
+    const key = String(id || "").trim();
+    if (PERMISSION_DISPLAY_NAMES[key]) return PERMISSION_DISPLAY_NAMES[key];
+    const fb = String(fallback || "").trim();
+    return fb && fb !== key ? fb : key;
+}
 /* ==== PERM-PURE-END ==== */
 
 /* ==== INSTANCE-PURE-BEGIN — 该连哪个 DSH 实例（回归：node scripts/instance-regress.mjs） ====
@@ -4144,10 +4154,16 @@ class DshNativeView extends ItemView {
             try {
                 this.refBtn = this.controlsBar.createEl("button", {
                     cls: "dsh-chip-btn dsh-native-refbtn",
-                    text: "📎 引用",
                     attr: { title: "引用当前选区/笔记到输入框（可绑定 Alt+K）", "aria-label": "引用" },
                 });
                 this.refBtn.type = "button";
+                try {
+                    const refIcon = this.refBtn.createSpan({ cls: "dsh-ref-icon" });
+                    setIcon(refIcon, "paperclip");
+                    this.refBtn.createSpan({ cls: "dsh-ref-label", text: "引用" });
+                } catch (_e) {
+                    this.refBtn.textContent = "📎 引用";
+                }
                 this.refBtn.addEventListener("click", (e) => { e.preventDefault(); this.attachActiveContext(); });
             } catch (_e) { /* 非致命 */ }
             // v0.7.27：Agent 模式（preset）从头部移到控制条右侧（给头部腾空间）
@@ -5735,7 +5751,7 @@ class DshNativeView extends ItemView {
             if (presets.length === 0) {
                 // 没枚举到选项：只展示（已知值优先），不可切换
                 const opt = this.permSelect.createEl("option", { value: cur || "" });
-                opt.textContent = cur || "未配置";
+                opt.textContent = cur ? permissionDisplayLabel(cur, cur) : "未配置";
                 this.permSelect.disabled = true;
             } else {
                 if (!cur) {
@@ -5746,17 +5762,18 @@ class DshNativeView extends ItemView {
                 }
                 for (const p of presets) {
                     const opt = this.permSelect.createEl("option", { value: p.id });
-                    opt.textContent = p.label || p.id;
+                    opt.textContent = permissionDisplayLabel(p.id, p.label || p.id);
                     if (p.id === cur) opt.selected = true;
                 }
                 // 已知值不在枚举里：补一个，避免下拉显示成第一个选项（那还是错值）
                 if (cur && !presets.some((p) => p.id === cur)) {
                     const opt = this.permSelect.createEl("option", { value: cur });
-                    opt.textContent = cur;
+                    opt.textContent = permissionDisplayLabel(cur, cur);
                     opt.selected = true;
                 }
                 this.permSelect.disabled = false;
             }
+            this.updatePermTitle(cur);
         } catch (_e) {
             this.permSelect.empty();
             const opt = this.permSelect.createEl("option", { value: "" });
@@ -5772,13 +5789,20 @@ class DshNativeView extends ItemView {
             if (opt.value === cur) {
                 opt.selected = true;
                 this.permSelect.disabled = false;
+                this.updatePermTitle(cur);
                 return;
             }
         }
         const opt = this.permSelect.createEl("option", { value: cur });
-        opt.textContent = cur;
+        opt.textContent = permissionDisplayLabel(cur, cur);
         opt.selected = true;
         this.permSelect.disabled = false;
+        this.updatePermTitle(cur);
+    }
+    updatePermTitle(cur) {
+        if (!this.permSelect) return;
+        const label = cur ? permissionDisplayLabel(cur, cur) : "";
+        this.permSelect.setAttribute("title", "权限预设（当前会话，立即生效）" + (label ? " · 当前：" + label + (label !== cur ? "（" + cur + "）" : "") : ""));
     }
     async switchPermission() {
         const target = this.permSelect.value;
@@ -5791,7 +5815,7 @@ class DshNativeView extends ItemView {
                 new Notice("权限切换被拒绝：" + (r.result.text || ""));
                 return;
             }
-            new Notice("已切换权限预设（当前会话）：" + target);
+            new Notice("已切换权限预设（当前会话）：" + permissionDisplayLabel(target, target));
             // 写完后 DSH 会推 projection 更新当前值；不主动 reload，避免抢投影
         } catch (e) {
             new Notice("切换权限失败：" + (e && e.message ? e.message : String(e)));
@@ -9162,6 +9186,34 @@ class DshNativePlugin extends Plugin {
         return this._detectPromise;
     }
 
+    /** 等 DSH 鉴权服务真正就绪。DSH 启动期 HTTP 端口先监听，host-authentication-token 稍后才注册
+     *  provider（隔离最小 profile 实测 ~2.5s）；窗口内即使 cookie 正确也返回 HTTP 401。
+     *  这里在「建连阶段」用已铸 cookie 打 session/list，HTTP 200 才算就绪；401/403/503/网络错误
+     *  按 250ms 轮询重试，最长 20s。返回 false 时写 _authWaitStatus 供上层给出可诊断的消息。
+     *  与请求期的 401 重铸一次分开：运行中真正的凭据失效仍然快速报错，不拖 20 秒。 */
+    async waitForAuthReady(base, timeoutMs = 20000) {
+        this._authWaitStatus = 0;
+        if (!this.auth || !this.auth.cookie) return false;
+        const deadline = Date.now() + Math.min(Math.max(timeoutMs, 1000), 30000);
+        while (Date.now() < deadline) {
+            try {
+                const resp = await withTimeout(dshRequest({
+                    url: `${base}/api/session/list`,
+                    method: "POST",
+                    contentType: "application/json",
+                    body: JSON.stringify({ type: "client-request", rpcId: rpcId(), method: "session/list", payload: { args: {} } }),
+                    throw: false,
+                    headers: { accept: "application/json", ...this.auth.cookieHeader() },
+                }, this.caPem), 3000);
+                this._authWaitStatus = resp.status;
+                if (resp.status === 200) return true;
+                if (resp.status !== 401 && resp.status !== 403 && resp.status !== 503) return false;
+            } catch (_e) { this._authWaitStatus = 0; }
+            await delay(250);
+        }
+        return false;
+    }
+
     async _detectAndConnectOnce() {
         const base = this.activeBaseUrl || `http://127.0.0.1:${this.activePort || this.settings.port}`;
         const detected = await detectFlavor(base, 2500, this.caPem);
@@ -9174,6 +9226,11 @@ class DshNativePlugin extends Plugin {
         this.api.setFlavor(detected.flavor);
         if (detected.flavor === "v012" && detected.needsAuth) {
             await this.auth.ensureCookie(base);
+            const authReady = await this.waitForAuthReady(base);
+            if (!authReady) {
+                console.warn(`[dsh-native] 鉴权服务未就绪（HTTP ${this._authWaitStatus || 0}），暂不建流`);
+                return { ...detected, authReady: false };
+            }
         }
         if (changed || !this.wsConnected) this.connectDshWs();
         console.log(`[dsh-native] 协议代: ${detected.flavor}${detected.needsAuth ? " (auth)" : ""}`);
@@ -9568,6 +9625,16 @@ class DshNativePlugin extends Plugin {
                 message: `${this.activeBaseUrl} 端口在监听，但没拿到 DSH 协议响应（鉴权失败、CA 不受信任或版本不匹配）` +
                     (this.caError ? `；另外 ${this.caError}` : "") +
                     "——点面板上的「诊断 DSH」看详情",
+            };
+        }
+        if (det.flavor === "v012" && det.needsAuth && det.authReady === false) {
+            const noCookie = !this.auth || !this.auth.cookie;
+            return {
+                kind: "failed",
+                message: noCookie
+                    ? "DSH 需要鉴权，但 token 与 credentials 均不可用——检查设置里的鉴权 token 或 ~/.dsh/.credentials.yaml"
+                    : `DSH 鉴权服务 20s 内未就绪（最后一次 HTTP ${this._authWaitStatus || 0}）：` +
+                      "DSH 可能仍在启动；若持续失败说明 credentials/手动 token 无效——点「诊断 DSH」看详情",
             };
         }
         return { kind: "online" };

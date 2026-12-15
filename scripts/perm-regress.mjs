@@ -19,9 +19,9 @@ if (!block) {
 }
 const ns = new Function(`
     ${block[0]}
-    return { permissionValueOf, permissionIdOf };
+    return { permissionValueOf, permissionIdOf, permissionDisplayLabel };
 `)();
-const { permissionValueOf, permissionIdOf } = ns;
+const { permissionValueOf, permissionIdOf, permissionDisplayLabel } = ns;
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => {
@@ -57,6 +57,14 @@ check("空字符串 → null", permissionIdOf("") === null);
 // 6) values 与顶层同时存在时以 values 为准（历史快照优先）
 check("values 优先于顶层",
     permissionValueOf({ values: { permissions: "read-only" }, permissions: "workspace-write" }) === "read-only");
+
+// 7) 界面显示名：已知预设中文短标签，value 仍是 id；未知预设用服务端 label 或回显 id
+check("已知预设中文短标签", permissionDisplayLabel("read-only", "read-only") === "只读" &&
+    permissionDisplayLabel("workspace-write", "workspace-write") === "工作区可写" &&
+    permissionDisplayLabel("danger-full-access", "danger-full-access") === "完全访问" &&
+    permissionDisplayLabel("auto", "auto") === "自动");
+check("未知预设：服务端 label 不同则用 label，否则回显 id", permissionDisplayLabel("custom", "自定义") === "自定义" &&
+    permissionDisplayLabel("custom", "custom") === "custom" && permissionDisplayLabel("custom") === "custom");
 
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail === 0 ? 0 : 1);
