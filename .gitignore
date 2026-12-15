@@ -7,3 +7,5 @@ node_modules/
 *.log
 .DS_Store
 .obsidian/
+# 本地会话交接（不入库）
+HANDOFF.md

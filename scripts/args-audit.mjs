@@ -32,17 +32,21 @@ const MAIN_JS = join(REPO, "main.js");
 /** 网关没有对应端点、但插件是**本地实现**的 legacy 方法（必须写明理由，否则 C 类断言会红） */
 const EXCEPTIONS = new Map([
     ["session.history", "本地实现 v012History（流桥一次性快照 + session/page），网关无 session/history"],
-    ["session.models", "本地映射 session/modelCatalog（该端点不接受 sessionId，返回宿主全局默认）"],
+    ["session.models", "本地映射 models/catalog（0.3.0；旧版回退 session/modelCatalog）"],
     ["workspace.list", "非一元端点（POST /api/workspace/list → 404），走 workspace/follow 流桥"],
 ]);
 
 // ---------- 定位已安装的 DSH ----------
 function locateDshRoot() {
+    const nodeDir = dirname(process.execPath);
     const cands = [
         process.env.DSH_ROOT,
         join(process.env.USERPROFILE ?? "", "dsh"),
         join(process.env.HOME ?? "", "dsh"),
         join(process.env.USERPROFILE ?? "", "deepseek-harness"),
+        join(nodeDir, "node_modules", "@deepseek-ai", "dsh"),
+        join(nodeDir, "node_global", "node_modules", "@deepseek-ai", "dsh"),
+        join(nodeDir, "..", "node_global", "node_modules", "@deepseek-ai", "dsh"),
     ].filter(Boolean);
     for (const c of cands) {
         const gw = join(c, "node_modules", "@deepseek-ai", "dsh-api-remotes", "lib", "client.js");
@@ -57,7 +61,38 @@ function locateDshRoot() {
 // 「网关无此端点」的假红（2026-10-19 在 0.2.1 上实测踩中）。
 function parseDescriptors(gatewaySrc) {
     const desc = new Map();
-    // 新格式：缩进后跟 "ns/method": {
+    // DSH 0.3.0 格式：压缩单行 `"ns/method":{service:\`...\`...parameters:[{name:\`x\`,wire:\`y\`...}]}`（反引号字符串）
+    if (/"[A-Za-z0-9_$-]+\/[A-Za-z0-9_$\/-]+"\s*:\s*\{service:\s*[`"]/.test(gatewaySrc)) {
+        const marks = [];
+        const re = /"([A-Za-z0-9_$-]+\/[A-Za-z0-9_$\/-]+)"\s*:\s*\{service:\s*[`"]/g;
+        let m;
+        while ((m = re.exec(gatewaySrc))) marks.push({ ep: m[1], at: m.index });
+        for (let i = 0; i < marks.length; i++) {
+            const ep = marks[i].ep;
+            if (desc.has(ep)) continue;
+            const seg = gatewaySrc.slice(marks[i].at, i + 1 < marks.length ? marks[i + 1].at : gatewaySrc.length);
+            const ps = seg.indexOf("parameters:");
+            if (ps < 0) { desc.set(ep, []); continue; }
+            let pe = seg.indexOf("cancellation:", ps);
+            if (pe < 0) pe = seg.indexOf("result:", ps);
+            if (pe < 0) pe = seg.indexOf("sourceLocation:", ps);
+            if (pe < 0) pe = seg.length;
+            const pseg = seg.slice(ps, pe);
+            const names = [];
+            const nm = /name:\s*([`"])([A-Za-z0-9_$-]+)\1/g;
+            const hits = [...pseg.matchAll(nm)];
+            for (let j = 0; j < hits.length; j++) {
+                const at = hits[j].index;
+                const end = j + 1 < hits.length ? hits[j + 1].index : pseg.length;
+                const chunk = pseg.slice(at, end);
+                const wm = /wire:\s*([`"])([^`"]+)\1/.exec(chunk);
+                names.push(wm ? wm[2] : hits[j][2]);
+            }
+            desc.set(ep, names);
+        }
+        if (desc.size > 0) return desc;
+    }
+    // 0.2.1 格式：缩进后跟 "ns/method": {
     const entryRe = /^\s*"([A-Za-z0-9_$-]+\/[A-Za-z0-9_$\/-]+)"\s*:\s*\{/gm;
     const keys = [];
     let em;
@@ -160,11 +195,14 @@ let bad = 0;
 const fail = (msg, extra = []) => { console.log(msg); for (const e of extra) console.log(e); bad++; };
 
 // ---- A) 字面量 v012Request 调用点 ----
-const literal = parseCallSites(src, "v012Request").filter((s) => /^[a-zA-Z]/.test(s.endpoint));
+const literal = parseCallSites(src, "v012Request").filter((s) => /^[a-zA-Z]/.test(s.endpoint) && s.endpoint !== "$events/result");
 console.log(`---- A) v012Request 字面量调用点：${literal.length} 个 ----`);
 for (const s of literal) {
     const where = `main.js:${s.line}`;
-    if (!desc.has(s.endpoint)) { fail(`FAIL   ${s.endpoint}（${where}）— 网关无此方法（已改名或移除）`); continue; }
+    if (!desc.has(s.endpoint)) {
+        if (s.endpoint === "session/modelCatalog") { console.log(`SKIP   ${s.endpoint}（${where}）— 旧 host 回退端点（0.3.0 为 models/catalog）`); continue; }
+        fail(`FAIL   ${s.endpoint}（${where}）— 网关无此方法（已改名或移除）`); continue;
+    }
     const expect = desc.get(s.endpoint);
     if (s.keys === null) { console.log(`SKIP   ${s.endpoint}（${where}）— args 动态构造，静态不可判定`); continue; }
     if (eq(s.keys, expect)) console.log(`PASS   ${s.endpoint}  [${s.keys.join(", ")}]`);

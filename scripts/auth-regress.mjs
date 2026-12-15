@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
+import https from "node:https";
 import crypto from "node:crypto";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,8 @@ const require2 = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.argv[2] || "http://127.0.0.1:3080";
 const PORT = new URL(BASE).port || "80";
+const CA_PATH = process.env.DSH_CA_CERT || "";
+const CA = CA_PATH ? fs.readFileSync(CA_PATH, "utf8") : undefined;
 
 const src = fs.readFileSync(path.join(here, "..", "main.js"), "utf8");
 const authBlock = /\/\* ==== AUTH-PURE-BEGIN[\s\S]*?AUTH-PURE-END ==== \*\//.exec(src);
@@ -41,7 +44,9 @@ check("铸 cookie（credentials 密钥存在）", !!cookie, cookie ? "(值不打
 
 const post = (endpoint, body, cookieHeader) => new Promise((resolve) => {
     const data = JSON.stringify(body);
-    const req = http.request(`${BASE}/api/${endpoint}`, { method: "POST", headers: { "content-type": "application/json", ...(cookieHeader ? { cookie: cookieHeader } : {}) } }, (res) => {
+    const u = new URL(BASE);
+    const lib = u.protocol === "https:" ? https : http;
+    const req = lib.request({ hostname: u.hostname, port: u.port || (u.protocol === "https:" ? 443 : 80), path: `/api/${endpoint}`, method: "POST", ca: CA, headers: { "content-type": "application/json", ...(cookieHeader ? { cookie: cookieHeader } : {}) } }, (res) => {
         let buf = "";
         res.on("data", (c) => (buf += c));
         res.on("end", () => resolve({ status: res.statusCode, text: buf }));
@@ -81,6 +86,8 @@ if (cookie && firstSessionId) {
         let clientId = null;
         const frames = [];
         const mux = new ns.V012Mux({
+            baseUrl: BASE,
+            ca: CA,
             port: PORT,
             getCookie: () => cookie,
             onFrame: (f) => frames.push(f.payload && f.payload.type),

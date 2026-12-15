@@ -24,22 +24,22 @@ const check = (name, ok, detail = "") => {
 // 真机 wire 数字（VSCode v0.18.1 changelog 校准过的同一组）
 const WIRE = { uncachedInputTokens: 487647, cacheReadTokens: 3560960, outputTokens: 69909, cacheWriteTokens: 0 };
 check("真机口径：命中率 + 总输入 + 输出",
-    tokenLineOf(WIRE) === "缓存命中 88%  ·  输入 4.0M tok  ·  输出 69.9K tok",
+    tokenLineOf(WIRE) === "📚 88% · 4.0M · ↓69.9K",
     JSON.stringify(tokenLineOf(WIRE)));
 // 旧实现只显示 uncached（487647 → 487.6K），量级差 ~8 倍——断言不会退回去
-check("输入是总输入（不是只算 uncached）", !tokenLineOf(WIRE).includes("487.6K") && tokenLineOf(WIRE).includes("4.0M tok"));
+check("输入是总输入（不是只算 uncached）", !tokenLineOf(WIRE).includes("487.6K") && tokenLineOf(WIRE).includes("4.0M"));
 
 check("全零 → 空串（不出现 NaN%）", tokenLineOf({ uncachedInputTokens: 0, cacheReadTokens: 0, outputTokens: 0 }) === "",
     JSON.stringify(tokenLineOf({ uncachedInputTokens: 0, cacheReadTokens: 0, outputTokens: 0 })));
 check("空/缺失载荷 → 空串", tokenLineOf(undefined) === "" && tokenLineOf({}) === "" && tokenLineOf(null) === "");
-check("零值字段不显示（新会话不出现 0 tok）", !tokenLineOf({ uncachedInputTokens: 0, cacheReadTokens: 0, outputTokens: 5 }).includes("输入"));
+check("零值字段不显示（新会话不出现 0 tok）", !tokenLineOf({ uncachedInputTokens: 0, cacheReadTokens: 0, outputTokens: 5 }).includes("📚"));
 
-check("只有输出", tokenLineOf({ outputTokens: 500 }) === "输出 500 tok", JSON.stringify(tokenLineOf({ outputTokens: 500 })));
-check("100% 命中（uncached=0）", tokenLineOf({ cacheReadTokens: 5000, uncachedInputTokens: 0, outputTokens: 0 }) === "缓存命中 100%  ·  输入 5.0K tok",
+check("只有输出", tokenLineOf({ outputTokens: 500 }) === "↓500", JSON.stringify(tokenLineOf({ outputTokens: 500 })));
+check("100% 命中（uncached=0）", tokenLineOf({ cacheReadTokens: 5000, uncachedInputTokens: 0, outputTokens: 0 }) === "📚 100% · 5.0K",
     JSON.stringify(tokenLineOf({ cacheReadTokens: 5000, uncachedInputTokens: 0, outputTokens: 0 })));
-check("0% 命中（cacheRead=0）", tokenLineOf({ cacheReadTokens: 0, uncachedInputTokens: 2000 }) === "缓存命中 0%  ·  输入 2.0K tok",
+check("0% 命中（cacheRead=0）", tokenLineOf({ cacheReadTokens: 0, uncachedInputTokens: 2000 }) === "📚 0% · 2.0K",
     JSON.stringify(tokenLineOf({ cacheReadTokens: 0, uncachedInputTokens: 2000 })));
-check("cacheWrite 不计入输入", tokenLineOf({ cacheReadTokens: 100, uncachedInputTokens: 100, cacheWriteTokens: 999999 }) === "缓存命中 50%  ·  输入 200 tok",
+check("cacheWrite 不计入输入", tokenLineOf({ cacheReadTokens: 100, uncachedInputTokens: 100, cacheWriteTokens: 999999 }) === "📚 50% · 200",
     JSON.stringify(tokenLineOf({ cacheReadTokens: 100, uncachedInputTokens: 100, cacheWriteTokens: 999999 })));
 
 check("K/M 缩写边界", fmtTokenCount(999) === "999" && fmtTokenCount(1000) === "1.0K" && fmtTokenCount(999999) === "1000.0K"

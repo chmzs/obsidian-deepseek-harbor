@@ -16,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
+import https from "node:https";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { logDirOf, purgeSessionFiles } from "./session-purge.mjs";
@@ -25,6 +26,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const MAIN = path.join(here, "..", "main.js");
 const BASE = process.argv[2] || "http://127.0.0.1:3080";
 const PORT = new URL(BASE).port || "80";
+const CA_PATH = process.env.DSH_CA_CERT || "";
+const CA = CA_PATH ? fs.readFileSync(CA_PATH, "utf8") : undefined;
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => {
@@ -51,7 +54,8 @@ function obsidianStub() {
         return new Promise((resolve, reject) => {
             const u = new URL(opts.url);
             const headers = { ...(opts.contentType ? { "content-type": opts.contentType } : {}), ...(opts.headers || {}) };
-            const req = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: opts.method || "GET", headers }, (res) => {
+            const lib = u.protocol === "https:" ? https : http;
+            const req = lib.request({ hostname: u.hostname, port: u.port || (u.protocol === "https:" ? 443 : 80), path: u.pathname + u.search, method: opts.method || "GET", ca: CA, headers }, (res) => {
                 let b = "";
                 res.setEncoding("utf8");
                 res.on("data", (c) => { b += c; });
@@ -93,11 +97,11 @@ if (typeof DshApi !== "function" || typeof V012Mux !== "function") {
 // ---- 用插件自己的代码搭客户端（鉴权链 / {args} 信封 / 流桥全是真实现）----
 let cookie;
 const cookieOf = () => cookie;
-const mux = new V012Mux({ port: PORT, getCookie: cookieOf, onFrame: () => {}, onReady: () => {}, onBroken: () => {} });
-const api = new DshApi(BASE);
+const mux = new V012Mux({ baseUrl: BASE, ca: CA, port: PORT, getCookie: cookieOf, onFrame: () => {}, onReady: () => {}, onBroken: () => {} });
+const api = new DshApi(BASE, { ca: CA });
 api.setFlavor("v012");
 api.bindMux(mux);
-const auth = new DshAuth({ home: process.env.USERPROFILE || process.env.HOME || "", getManualToken: () => "" });
+const auth = new DshAuth({ home: process.env.USERPROFILE || process.env.HOME || "", getManualToken: () => "", ca: CA });
 api.bindAuth(auth);
 
 const probeDir = path.join(os.tmpdir(), "dsh-wsgroup-regress");

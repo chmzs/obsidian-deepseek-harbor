@@ -103,27 +103,6 @@
 .dsh-dot-running { background: #3794ff; animation: dsh-pulse 1.2s infinite; } /* = VSCode charts-blue */
 .dsh-dot-idle { background: var(--text-muted); }
 
-/* 改名栏（对齐 VSCode .rename-bar） */
-.dsh-rename-bar {
-    display: flex;
-    gap: 6px;
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--background-modifier-border);
-    align-items: center;
-    flex: 0 0 auto;
-}
-.dsh-rename-input {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin-top: 0;
-    padding: 3px 6px;
-    background: var(--background-modifier-form-field);
-    color: var(--text-normal);
-    border: 1px solid var(--background-modifier-border);
-    border-radius: 4px;
-    font-size: inherit;
-}
-
 /* chip 按钮（对齐 VSCode .chip-btn）：模式切换 / 模型 / 思考强度 / 权限 / Agent 模式共用 */
 .dsh-chip-btn {
     background: rgba(128, 128, 128, 0.08);
@@ -148,6 +127,85 @@ select.dsh-chip-btn { max-width: 220px; }
 }
 .dsh-chip-btn.is-locked { cursor: default; opacity: 0.85; }
 .dsh-chip-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* 选中聊天文字后的悬浮「引用文本」按钮（对齐 DSH web QuoteSelectionAction） */
+.dsh-chat-quote-btn {
+    position: fixed;
+    z-index: 9999;
+    padding: 4px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-on-accent);
+    background: var(--interactive-accent);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.dsh-chat-quote-btn:hover { filter: brightness(1.08); }
+
+/* 聊天内 wikilink（内部链接）样式：不依赖容器是否有 markdown-rendered 类 */
+.dsh-native-messages a.internal-link {
+    color: var(--link-color, var(--text-accent));
+    text-decoration: none;
+    cursor: pointer;
+}
+.dsh-native-messages a.internal-link:hover { text-decoration: underline; }
+.dsh-native-messages a.internal-link.is-unresolved {
+    color: #d9b156;
+    text-decoration: underline dashed;
+    opacity: 0.9;
+}
+
+/* 可检索模型选择器（v0.7.16） */
+.dsh-model-btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-model-popover {
+    z-index: 9999;
+    width: 320px;
+    max-height: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.dsh-model-search {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 8px;
+    font-size: 12px;
+    color: var(--text-normal);
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 5px;
+}
+.dsh-model-list { overflow-y: auto; max-height: 290px; display: flex; flex-direction: column; gap: 1px; }
+.dsh-model-group {
+    position: sticky;
+    top: 0;
+    padding: 6px 4px 2px;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--background-primary);
+}
+.dsh-model-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+.dsh-model-item:hover { background: var(--background-modifier-hover); }
+.dsh-model-item.is-current { background: var(--background-modifier-hover); font-weight: 600; }
+.dsh-model-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-model-item-prov { flex: none; font-size: 10px; color: var(--text-faint); }
+.dsh-model-empty { padding: 10px; font-size: 12px; color: var(--text-muted); text-align: center; }
 .dsh-preset-slot { display: inline-flex; align-items: center; min-width: 0; }
 
 .dsh-btn {
@@ -1198,6 +1256,12 @@ select.dsh-chip-btn { max-width: 220px; }
     align-items: center;
     gap: 4px;
 }
+.dsh-ws-switch {
+    flex: none;
+    padding: 1px 8px;
+    font-size: 11px;
+    line-height: 1.5;
+}
 .dsh-ws-name {
     flex: 1;
     min-width: 0;
@@ -1577,7 +1641,185 @@ select.dsh-chip-btn { max-width: 220px; }
 }
 .dsh-question-option.is-approve .dsh-question-option-text { color: var(--text-success, #2ea043); font-weight: 600; }
 
+/* ==== v0.7.18 长对话性能 + UI 排版打磨 ==== */
+/* 离屏消息跳过布局/绘制（Chromium content-visibility；auto 记住实际高度避免滚动条跳动） */
+.dsh-native-messages > .dsh-msg {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 96px;
+}
+.dsh-msg-md > :first-child { margin-top: 0; }
+.dsh-msg-md > :last-child { margin-bottom: 0; }
+.dsh-msg-md p { margin: 0.55em 0; }
+.dsh-msg-md h1, .dsh-msg-md h2, .dsh-msg-md h3, .dsh-msg-md h4 {
+    margin: 0.9em 0 0.45em;
+    line-height: 1.35;
+    font-weight: 600;
+}
+.dsh-msg-md h1 { font-size: 1.3em; }
+.dsh-msg-md h2 { font-size: 1.18em; }
+.dsh-msg-md h3 { font-size: 1.06em; }
+.dsh-msg-md ul, .dsh-msg-md ol { margin: 0.45em 0; padding-inline-start: 1.5em; }
+.dsh-msg-md li { margin: 0.18em 0; }
+.dsh-msg-md blockquote {
+    margin: 0.6em 0;
+    padding: 6px 12px;
+    border-left: 3px solid var(--interactive-accent);
+    background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+    border-radius: 0 6px 6px 0;
+    color: var(--text-muted);
+}
+.dsh-msg-md blockquote p { margin: 0.2em 0; }
+.dsh-msg-md table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 0.6em 0;
+    font-size: 13px;
+}
+.dsh-msg-md th, .dsh-msg-md td {
+    border: 1px solid var(--background-modifier-border);
+    padding: 4px 8px;
+    vertical-align: top;
+}
+.dsh-msg-md th { background: var(--background-secondary); font-weight: 600; }
+.dsh-msg-md pre {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.dsh-msg-md pre code { padding: 0; background: transparent; }
+.dsh-msg-md code { font-size: 0.92em; }
+.dsh-msg-md img { max-width: 100%; border-radius: 8px; }
+.dsh-msg-md hr { border: none; border-top: 1px solid var(--background-modifier-border); margin: 1em 0; }
+.dsh-native-messages .dsh-msg-image {
+    max-width: min(100%, 420px);
+    max-height: 420px;
+    cursor: zoom-in;
+}
+.dsh-native-messages .dsh-msg-image.is-open {
+    max-width: min(100%, 960px) !important;
+    max-height: 70vh !important;
+    cursor: zoom-out;
+}
+.dsh-native-controls { flex-wrap: wrap; row-gap: 4px; }
+.dsh-native-messages::-webkit-scrollbar { width: 8px; }
+.dsh-native-messages::-webkit-scrollbar-thumb {
+    background: var(--background-modifier-border);
+    border-radius: 4px;
+}
+.dsh-native-messages::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
 
+/* ==== v0.7.21 会话目录 + 控件栏/底栏排版微调 ==== */
+.dsh-toc-row {
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    cursor: pointer;
+    color: var(--text-normal);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dsh-toc-row:hover { background: var(--background-modifier-hover); }
+.dsh-native-header-top { padding: 6px 10px; gap: 4px; }
+.dsh-icon-btn { height: 24px; min-width: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.dsh-chip-btn { height: 24px; padding: 2px 10px; display: inline-flex; align-items: center; }
+select.dsh-chip-btn { height: 24px; padding: 0 6px; }
+.dsh-model-btn { max-width: 200px; }
+.dsh-native-controls { gap: 6px; row-gap: 4px; }
+.dsh-composer-meta {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 2px 10px 4px;
+    font-size: 11px;
+    color: var(--text-faint);
+}
 
+/* ==== v0.7.24 头部紧凑化 ==== */
+.dsh-native-header-top { padding: 4px 6px; gap: 2px; }
+.dsh-native-header-top .dsh-icon-btn { width: 22px; min-width: 22px; height: 22px; padding: 0; font-size: 13px; }
+.dsh-native-header-top .dsh-icon-btn.dsh-icon-mini { width: 18px; min-width: 18px; height: 22px; padding: 0; font-size: 11px; }
+.dsh-native-header-top .dsh-chip-btn { height: 22px; padding: 1px 7px; }
+.dsh-native-header-top select.dsh-chip-btn { height: 22px; padding: 0 4px; max-width: 112px; font-size: 11px; }
+.dsh-native-header-top .dsh-title-btn { gap: 2px; padding: 1px 2px; }
+.dsh-more-btn { font-size: 16px !important; line-height: 1; font-weight: 700; padding-bottom: 5px !important; }
+.dsh-preset-slot { min-width: 0; }
 
+/* ==== v0.7.26 流式块 + 回到底部按钮 ==== */
+.dsh-msg-block + .dsh-msg-block { margin-top: 0.55em; }
+.dsh-msg-block > :first-child { margin-top: 0; }
+.dsh-msg-block > :last-child { margin-bottom: 0; }
+.dsh-scroll-bottom-btn {
+    position: absolute;
+    z-index: 40;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid var(--background-modifier-border);
+    background: var(--background-primary-alt, var(--background-primary));
+    color: var(--text-normal);
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    font-size: 16px;
+    line-height: 1;
+    padding: 0;
+}
+.dsh-scroll-bottom-btn:hover { background: var(--background-modifier-hover); }
 
+/* ==== v0.7.27 底栏浏览器按钮 + 时间线面板 ==== */
+.dsh-composer-meta { align-items: center; }
+.dsh-composer-meta-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-composer-meta-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.dsh-composer-meta-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.dsh-tl-section { font-size: 11px; color: var(--text-muted); margin: 10px 0 4px; font-weight: 600; }
+.dsh-tl-card {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.dsh-tl-tree-title { font-weight: 600; margin-bottom: 2px; }
+.dsh-tl-desc { color: var(--text-muted); font-size: 11.5px; margin-bottom: 4px; }
+.dsh-tl-task { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+.dsh-tl-task-status { flex: none; font-size: 10px; color: var(--text-faint); min-width: 56px; }
+.dsh-tl-task-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.dsh-tl-task-progress { flex: none; font-size: 11px; color: var(--text-muted); }
+.dsh-tl-report-head { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+.dsh-tl-sub { font-size: 11px; color: var(--text-faint); margin-top: 6px; }
+.dsh-tl-li { font-size: 12px; margin: 2px 0; overflow-wrap: anywhere; }
+
+/* ==== v0.7.27 会话列表行内改名 ==== */
+.dsh-session-rename-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 24px;
+    padding: 0 6px;
+    font-size: inherit;
+    border: 1px solid var(--interactive-accent);
+    border-radius: 4px;
+    background: var(--background-primary);
+    color: var(--text-normal);
+}
