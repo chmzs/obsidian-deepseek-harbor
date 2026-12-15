@@ -1851,3 +1851,30 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 }
 .dsh-native-controls .dsh-preset-slot { flex: 0 1 auto; margin-left: auto; min-width: 0; }
 .dsh-native-controls .dsh-preset-select { max-width: 104px !important; }
+
+/* ==== v0.7.33 头部去除 Obsidian 默认按钮框（纯文字标题 + 透明图标按钮） ==== */
+.dsh-native-header-top .dsh-title-btn,
+.dsh-native-header-top .dsh-title-btn:focus,
+.dsh-native-header-top .dsh-title-btn:active,
+.dsh-native-header-top .dsh-icon-btn,
+.dsh-native-header-top .dsh-icon-btn:focus,
+.dsh-native-header-top .dsh-icon-btn:active {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    min-height: 0 !important;
+    height: 22px;
+    line-height: 22px;
+    border-radius: 4px;
+    color: var(--text-normal);
+    font-weight: 500;
+}
+.dsh-native-header-top .dsh-title-btn { padding: 0 2px !important; }
+.dsh-native-header-top .dsh-icon-btn { padding: 0 !important; }
+.dsh-native-header-top .dsh-title-btn:hover,
+.dsh-native-header-top .dsh-icon-btn:hover {
+    background: var(--background-modifier-hover) !important;
+}
+.dsh-native-header-top .dsh-title-btn .dsh-chev { color: var(--text-faint); font-size: 11px; }
