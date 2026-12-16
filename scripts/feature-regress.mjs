@@ -543,13 +543,13 @@ const mkApi = (handler) => {
 // ---- 31. v0.8.2：头部/底栏图标统一为 Lucide ----
 {
     const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-    check("头部按钮：新会话 message-circle-plus / 目录 table-of-contents / 子代理 dsh-bot-check / 后台任务 list-todo / 工作区 folder-kanban",
+    check("头部按钮：新会话 message-circle-plus / 目录 table-of-contents / 子代理 bot / 后台任务 list-todo / 工作区 folder-kanban",
         /dshSetIcon\(this\.newBtn, "message-circle-plus", "＋"\)/.test(mainSrc) &&
         /dshSetIcon\(this\.tocBtn, "table-of-contents", "📑"\)/.test(mainSrc) &&
-        /dshSetIcon\(this\.subsBtn, "dsh-bot-check", "👥"\)/.test(mainSrc) &&
+        /dshSetIcon\(this\.subsBtn, "bot", "👥"\)/.test(mainSrc) &&
         /dshSetIcon\(this\.jobsBtn, "list-todo", "🧾"\)/.test(mainSrc) &&
         /dshSetIcon\(this\.wsBtn, "folder-kanban", "▤"\)/.test(mainSrc) &&
-        /addIcon\(id, svg\)/.test(mainSrc));
+        !/DSH_CUSTOM_ICONS/.test(mainSrc));
     check("底栏指标分项渲染：gauge/target/database/book-open-text 图标 + 文本 span；tokenPartsOf 结构化",
         /function tokenPartsOf\(/.test(mainSrc) && /this\._tokenParts = tokenPartsOf\(/.test(mainSrc) &&
         /\.dsh-composer-meta \.dsh-meta-item/.test(st) && /\.dsh-composer-meta \.dsh-meta-icon svg/.test(st) &&
