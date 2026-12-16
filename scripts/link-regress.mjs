@@ -33,7 +33,7 @@ try {
     const mod = { exports: {} };
     const req = (id) => (id === "obsidian" ? obsidianStub() : require2(/^node:/.test(id) ? id.slice(5) : id));
     new Function("require", "module", "exports", "__filename", "__dirname",
-        mainSrc + "\n;module.exports.__T = { wikilinkClickTarget, wikilinkFallbackRender, rewriteWikilinksInMarkdown, formatQuoteText, DshNativeView };\n",
+        mainSrc + "\n;module.exports.__T = { wikilinkClickTarget, wikilinkFallbackRender, rewriteWikilinksInMarkdown, formatQuoteText, formatNoteReference, noteAliasOf, DshNativeView };\n",
     )(req, mod, mod.exports, MAIN, path.dirname(MAIN));
     T = mod.exports.__T;
 } catch (e) {
@@ -269,6 +269,15 @@ function el(tag, cls = "") { const e = makeDoc().createElement(tag); e.className
         JSON.stringify(T.formatQuoteText("第一行\r\n第二行\n")));
     check("空行也保留 '> '", T.formatQuoteText("a\n\nb") === "> a\n> \n> b", JSON.stringify(T.formatQuoteText("a\n\nb")));
     check("空白文本返回空串", T.formatQuoteText("  \n ") === "");
+    check("formatQuoteText 可选来源标注（文件/行号）", T.formatQuoteText("原文", "[[a.md|a]] L12-L15") === "> 原文\n>\n> — [[a.md|a]] L12-L15", JSON.stringify(T.formatQuoteText("原文", "[[a.md|a]] L12-L15")));
+    check("formatNoteReference 输出精确行:列 + 字数，不含原文", T.formatNoteReference("01_wiki/a.md", "a", { line: 11, ch: 4 }, { line: 13, ch: 17 }, 86) === "> 引用 [[01_wiki/a.md|a]] L12:C5-L14:C18 · 86 字", JSON.stringify(T.formatNoteReference("01_wiki/a.md", "a", { line: 11, ch: 4 }, { line: 13, ch: 17 }, 86)));
+    check("formatNoteReference 单行选区为 L行:C起-C止", T.formatNoteReference("a.md", "a", { line: 11, ch: 4 }, { line: 11, ch: 7 }, 3) === "> 引用 [[a.md|a]] L12:C5-C8 · 3 字");
+    check("formatNoteReference aliases 为空时输出不带别名双链", T.formatNoteReference("01_wiki/笔记.md", "", { line: 11, ch: 4 }, { line: 13, ch: 17 }, 86) === "> 引用 [[01_wiki/笔记.md]] L12:C5-L14:C18 · 86 字", JSON.stringify(T.formatNoteReference("01_wiki/笔记.md", "", { line: 11, ch: 4 }, { line: 13, ch: 17 }, 86)));
+    check("formatNoteReference 附件/图片路径保持 [[file]]", T.formatNoteReference("Cheng2013_p6_fig4.png", "", { line: 0, ch: 0 }, { line: 0, ch: 1 }, 1) === "> 引用 [[Cheng2013_p6_fig4.png]] L1:C1-C2 · 1 字");
+    const fmApp = { metadataCache: { getFileCache: () => ({ frontmatter: { aliases: ["别名一", "别名二"] } }) } };
+    const strApp = { metadataCache: { getFileCache: () => ({ frontmatter: { aliases: "A, B" } }) } };
+    const noneApp = { metadataCache: { getFileCache: () => ({ frontmatter: {} }) } };
+    check("noteAliasOf 取 frontmatter aliases 首个别名（数组/字符串/空）", T.noteAliasOf(fmApp, {}) === "别名一" && T.noteAliasOf(strApp, {}) === "A" && T.noteAliasOf(noneApp, {}) === "");
 }
 
 // 14. insertQuoteToInput：插入到光标处、blockquote 格式、触发 input 事件
@@ -283,20 +292,27 @@ function el(tag, cls = "") { const e = makeDoc().createElement(tag); e.className
     };
     const ok = v.insertQuoteToInput("第一行\n第二行\n");
     check("insertQuoteToInput 写入 DSH 引用格式并聚焦",
-        ok && v.inputEl.value === "> 第一行\n> 第二行 " && v.inputEl.focused && inputEvt === 1,
+        ok && v.inputEl.value === "> 第一行\n> 第二行\n\n" && v.inputEl.focused && inputEvt === 1,
         JSON.stringify(v.inputEl.value));
     check("插入后光标在引用之后", v.inputEl.selectionStart === v.inputEl.value.length);
+    const v2 = Object.create(T.DshNativeView.prototype);
+    let ev2 = 0;
+    v2.inputEl = { value: "", selectionStart: 0, selectionEnd: 0, setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b;}, dispatchEvent(){ev2++;}, focus(){} };
+    const ok2 = v2.insertReferenceToInput("> 引用 [[a.md|a]] L12:C5-C8 · 3 字");
+    check("insertReferenceToInput 只写入位置行（无原文）", ok2 && v2.inputEl.value === "> 引用 [[a.md|a]] L12:C5-C8 · 3 字\n\n" && ev2 === 1 && v2.inputEl.selectionStart === v2.inputEl.value.length, JSON.stringify(v2.inputEl.value));
 }
 
-// 15. 右键菜单接线：聊天 messagesEl contextmenu + 编辑器 editor-menu
+// 15. 引用入口去重：聊天悬浮按钮 + 笔记选区浮动「引用到 DSH」（不再挂 contextmenu / editor-menu 重复项）
 {
-    const wired = /this\.messagesEl\.addEventListener\("contextmenu"/.test(mainSrc) &&
+    const dedup = /this\.messagesEl\.addEventListener\("contextmenu"/.test(mainSrc) &&
         /app\.workspace\.on\("editor-menu"/.test(mainSrc) &&
-        /引用到 DSH 输入框/.test(mainSrc) &&
-        /this\.insertQuoteToInput\(text\)/.test(mainSrc);
-    check("聊天内与笔记编辑器右键均有「引用到 DSH 输入框」接线", wired);
-    const floatWired = /dsh-chat-quote-btn/.test(mainSrc) && /updateChatQuoteButton/.test(mainSrc) && /registerDomEvent\(document, "mouseup", refreshQuoteBtn\)/.test(mainSrc);
-    check("聊天选区悬浮「引用文本」按钮接线", floatWired);
+        /this\.insertQuoteToInput\(text\)/.test(mainSrc) &&
+        /view\.insertReferenceToInput\(formatNoteReference\(active\.path, noteAliasOf\(this\.app, active\), from, to, chars\)\)/.test(mainSrc) &&
+        !/registerDomEvent\(document, "mouseup", refreshQuoteBtn\)/.test(mainSrc) &&
+        !/registerDomEvent\(document, "mouseup", onSel\)/.test(mainSrc) &&
+        !/insertQuoteToInput\(selText/.test(mainSrc) &&
+        !/this\.sendCurrentNote\(\)/.test(mainSrc.slice(mainSrc.indexOf('app.workspace.on("editor-menu"'), mainSrc.indexOf('app.workspace.on("editor-menu"') + 1800));
+    check("引用入口统一为右键菜单（聊天/笔记编辑器），不再挂选区悬浮按钮", dedup);
 }
 
 // 9. 接线检查：messagesEl 同时监听 click 与 auxclick

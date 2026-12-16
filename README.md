@@ -47,7 +47,7 @@ DeepSeek Harbor embeds your local DeepSeek-Harness (DSH) agent into an Obsidian 
 
 ### Obsidian vault integration
 - Clickable `[[wikilinks]]` in chat (unresolved links are marked in amber with a dashed underline).
-- Right-click a selection or note to quote it into the composer; selected-text quote button in chat.
+- Right-click selected chat text to quote it into the composer; right-click a note-editor selection to insert a metadata-only note reference (file + line:column + character count) so DSH can read the source file itself.
 - `@` note/file completion and `/` command palette in the composer.
 - Send images and files as DSH attachments; paste images from the clipboard.
 - Copy answer / copy message actions and code-block copy buttons.

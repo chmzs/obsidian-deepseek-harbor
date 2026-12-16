@@ -128,21 +128,6 @@ select.dsh-chip-btn { max-width: 220px; }
 .dsh-chip-btn.is-locked { cursor: default; opacity: 0.85; }
 .dsh-chip-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-/* 选中聊天文字后的悬浮「引用文本」按钮（对齐 DSH web QuoteSelectionAction） */
-.dsh-chat-quote-btn {
-    position: fixed;
-    z-index: 9999;
-    padding: 4px 12px;
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--text-on-accent);
-    background: var(--interactive-accent);
-    border: none;
-    border-radius: 999px;
-    cursor: pointer;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-}
-.dsh-chat-quote-btn:hover { filter: brightness(1.08); }
 
 /* 聊天内 wikilink（内部链接）样式：不依赖容器是否有 markdown-rendered 类 */
 .dsh-native-messages a.internal-link {
@@ -152,10 +137,10 @@ select.dsh-chip-btn { max-width: 220px; }
 }
 .dsh-native-messages a.internal-link:hover { text-decoration: underline; }
 .dsh-native-messages a.internal-link.is-unresolved {
-    color: #d9b156;
+    color: var(--link-unresolved-color, #d9b156);
     text-decoration: none;
-    border-bottom: 1px dashed #d9b156;
-    opacity: 0.9;
+    border-bottom: 1px dashed var(--link-unresolved-decoration-color, var(--link-unresolved-color, #d9b156));
+    opacity: var(--link-unresolved-opacity, 0.9);
 }
 
 /* 可检索模型选择器（v0.7.16） */
@@ -275,28 +260,64 @@ select.dsh-chip-btn { max-width: 220px; }
 
 /* v0.7.1 回合失败可见化：失败回合不再只剩空气泡，错误块是这一轮唯一的可见输出 */
 .dsh-turn-error {
-    margin: 8px 0 2px;
-    padding: 8px 12px;
-    border-left: 3px solid var(--text-error, #e93147);
-    border-radius: var(--radius-s);
-    background: var(--background-modifier-error, rgba(233, 49, 71, 0.1));
+    margin: 10px 0 4px;
+    padding: 9px 12px;
+    border: 1px solid color-mix(in srgb, var(--text-error, #e93147) 22%, var(--background-modifier-border));
+    border-left: 3px solid color-mix(in srgb, var(--text-error, #e93147) 62%, var(--background-modifier-border));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text-error, #e93147) 6%, var(--background-primary));
+    color: var(--text-normal);
 }
 .dsh-turn-error-title {
     font-size: var(--font-ui-smaller);
     font-weight: 600;
-    color: var(--text-error, #e93147);
+    color: color-mix(in srgb, var(--text-error, #e93147) 72%, var(--text-normal));
     margin-bottom: 4px;
 }
 .dsh-turn-error-body {
     font-size: var(--font-ui-smaller);
+    line-height: 1.55;
     color: var(--text-normal);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+    opacity: 0.88;
 }
 .dsh-turn-error-hint {
     margin-top: 6px;
     font-size: var(--font-ui-smaller);
+    line-height: 1.45;
     color: var(--text-faint);
+}
+.dsh-turn-error-summary {
+    font-size: var(--font-ui-smaller);
+    line-height: 1.5;
+    color: var(--text-normal);
+    overflow-wrap: anywhere;
+    opacity: 0.88;
+}
+.dsh-turn-error-details {
+    margin-top: 4px;
+}
+.dsh-turn-error-details > summary {
+    cursor: pointer;
+    font-size: var(--font-ui-smaller);
+    color: var(--text-muted);
+    user-select: none;
+}
+.dsh-turn-error-details > summary:hover { color: var(--text-normal); }
+.dsh-turn-error-details > pre.dsh-turn-error-body {
+    margin: 6px 0 0;
+    padding: 8px 10px;
+    max-height: 200px;
+    overflow: auto;
+    background: var(--background-primary-alt);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 6px;
+    white-space: pre-wrap;
+    font-family: var(--font-monospace, monospace);
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 1;
 }
 .dsh-msg-content pre {
     background: var(--code-background);
@@ -352,7 +373,7 @@ select.dsh-chip-btn { max-width: 220px; }
     padding: 0 10px 6px;
     font-size: 10.5px;
     color: var(--text-muted);
-    text-align: right;
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -374,24 +395,24 @@ select.dsh-chip-btn { max-width: 220px; }
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 12px;
-    margin: 0;
-    border-radius: 0;
-    font-size: 11.5px;
-    color: var(--text-normal);
-    background: rgba(70, 130, 220, 0.14);
-    border-top: 1px solid rgba(70, 130, 220, 0.35);
+    margin: 2px 10px 6px;
+    padding: 3px 6px 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--interactive-accent) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--interactive-accent) 20%, transparent);
 }
 .dsh-livebar-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 旋转指示（对齐 VSCode .spinner） */
 .dsh-spinner {
     flex: none;
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
-    border: 2px solid transparent;
-    border-top-color: currentColor;
-    border-right-color: currentColor;
+    border: 1.5px solid color-mix(in srgb, var(--interactive-accent) 25%, transparent);
+    border-top-color: var(--interactive-accent);
+    border-right-color: var(--interactive-accent);
     animation: dsh-spin 0.8s linear infinite;
 }
 @keyframes dsh-spin { to { transform: rotate(360deg); } }
@@ -399,15 +420,22 @@ select.dsh-chip-btn { max-width: 220px; }
 .dsh-native-stopbtn {
     flex: 0 0 auto;
     cursor: pointer;
-    background: none;
-    border: none;
-    color: var(--text-accent);
-    padding: 0 4px;
-    font-size: inherit;
-    font-weight: normal;
-    line-height: inherit;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    color: var(--text-muted);
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.5;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.dsh-native-stopbtn:hover { text-decoration: underline; }
+.dsh-native-stopbtn:hover {
+    background: var(--background-modifier-hover);
+    border-color: var(--background-modifier-border-hover);
+    color: var(--text-normal);
+    text-decoration: none;
+}
 /* （旧版 dsh-ctl-label / dsh-mode-toggle / dsh-model-select 独立样式已删除：
    底部控件统一走 .dsh-chip-btn，对齐 VSCode composer-actions） */
 
@@ -584,13 +612,17 @@ select.dsh-chip-btn { max-width: 220px; }
     display: flex;
     flex-direction: column;
     gap: 0;
-    padding: 4px 8px;
-    border-radius: var(--radius-s);
-    background: var(--background-secondary);
-    border: 1px solid var(--background-modifier-border);
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: transparent;
+    border: none;
     font-size: var(--font-ui-smaller);
     color: var(--text-muted);
-    line-height: 1.4;
+    line-height: 1.45;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+.dsh-activity:hover {
+    background: var(--background-modifier-hover);
 }
 .dsh-activity-head {
     display: flex;
@@ -625,10 +657,10 @@ select.dsh-chip-btn { max-width: 220px; }
     overflow-y: auto;
 }
 .dsh-activity-body-empty { font-size: 11px; color: var(--text-faint); font-style: italic; }
-.dsh-activity.is-active { border-color: var(--interactive-accent); color: var(--text-normal); border-left: 3px solid var(--interactive-accent); background: rgba(var(--interactive-accent-rgb), 0.10); animation: dsh-act-pulse 1.4s ease-in-out infinite; }
+.dsh-activity.is-active { color: var(--text-normal); background: color-mix(in srgb, var(--interactive-accent) 7%, transparent); }
 @keyframes dsh-act-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
 .dsh-activity.is-done { opacity: 0.75; }
-.dsh-activity-overflow { border-style: dashed; font-style: italic; background: var(--background-secondary); flex-direction: row; flex-wrap: wrap; align-items: center; }
+.dsh-activity-overflow { border: 1px dashed var(--background-modifier-border); font-style: italic; background: transparent; flex-direction: row; flex-wrap: wrap; align-items: center; }
 .dsh-activity-icon { flex: 0 0 auto; }
 .dsh-activity-text { font-weight: 600; }
 .dsh-activity-detail {
@@ -1566,7 +1598,10 @@ select.dsh-chip-btn { max-width: 220px; }
     animation: dsh-spin 0.9s linear infinite;
 }
 @keyframes dsh-spin { to { transform: rotate(360deg); } }
-.dsh-activity-glyph { flex: 0 0 auto; opacity: 0.85; font-size: 11px; }
+.dsh-activity-glyph { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; opacity: 0.85; font-size: 11px; }
+.dsh-activity-glyph svg { width: 12px; height: 12px; stroke-width: 2; }
+.dsh-activity-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; }
+.dsh-activity-icon svg { width: 12px; height: 12px; stroke-width: 2; }
 .dsh-activity-badge {
     flex: 0 0 auto;
     font-size: 9px;
@@ -1689,6 +1724,17 @@ select.dsh-chip-btn { max-width: 220px; }
     color: var(--text-muted);
 }
 .dsh-msg-md blockquote p { margin: 0.2em 0; }
+.dsh-msg-content blockquote {
+    margin: 0.35em 0;
+    padding: 5px 10px;
+    border-left: 3px solid var(--interactive-accent);
+    background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+    border-radius: 0 6px 6px 0;
+    color: var(--text-muted);
+}
+.dsh-msg-content blockquote p { margin: 0.18em 0; }
+.dsh-msg-content blockquote p:first-child { margin-top: 0; }
+.dsh-msg-content blockquote p:last-child { margin-bottom: 0; }
 .dsh-msg-md table {
     display: block;
     width: max-content;
@@ -1753,7 +1799,7 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 .dsh-native-controls { gap: 6px; row-gap: 4px; }
 .dsh-composer-meta {
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 8px;
     padding: 2px 10px 4px;
     font-size: 11px;
@@ -2270,7 +2316,8 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     width: 12px;
     height: 12px;
     flex: none;
-    color: var(--text-faint);
+    color: var(--text-muted);
+    opacity: 0.85;
 }
 .dsh-composer-meta .dsh-meta-icon svg {
     width: 12px;
@@ -2279,4 +2326,46 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
 }
 .dsh-composer-meta .dsh-meta-text {
     white-space: nowrap;
+}
+
+/* ==== 未发版预览：会话列表行操作按钮风格统一（ghost icon，与头部按钮一致） ==== */
+.dsh-native-container .dsh-sheet .dsh-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1;
+    flex: 0 0 auto;
+    cursor: pointer;
+}
+.dsh-native-container .dsh-sheet .dsh-icon-btn:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+.dsh-native-container .dsh-sheet .dsh-icon-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2;
+}
+.dsh-native-container .dsh-sheet .dsh-icon-btn.dsh-icon-mini {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 11px;
+}
+
+/* 底栏 meta 文字对比度：用 text-muted 而非 faint，深色主题下可读 */
+.dsh-native-container .dsh-composer-meta {
+    color: var(--text-muted);
+    opacity: 1;
 }

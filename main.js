@@ -109,7 +109,6 @@ const DEFAULT_SETTINGS = {
     mode: "queue", // session.prompt 的 mode: "queue" | "steer"
     installDir: "", // 一键安装目标目录（默认 ~\\deepseek-harness）
     installUrl: DEFAULT_DSH_REPO_URL, // 克隆地址（国内可换 gh-proxy 镜像）
-    selectionButton: false, // 框选后显示「发送到 DSH」浮动按钮
     openPanelOnSend: false, // 发送后自动打开/聚焦 DSH 面板
     manualTitles: {}, // 会话手动重命名覆盖表：{ [sessionId]: 自定义标题 }，持久化以跨重启保留
     autoTitles: {}, // DSH 自动命名的缓存（session.list 不带 title，探测 history 尾页投影后缓存，跨重启保留）
@@ -1347,10 +1346,40 @@ function rewriteWikilinksInMarkdown(md) {
 
 /** DSH 引用格式（对齐 dsh-client-ui-primitives formatQuoteText）：每行前加 "> "（空行也是 "> "）。
  *  发送后在 DSH 侧被 message-quotes 规则识别为引用块；去掉尾部换行避免多出空引用行。 */
-function formatQuoteText(text) {
+function formatQuoteText(text, source) {
     const s = String(text == null ? "" : text).replace(/\r\n?/gu, "\n").replace(/\n+$/u, "");
     if (!s.trim()) return "";
-    return s.split("\n").map((line) => "> " + line).join("\n");
+    let out = s.split("\n").map((line) => "> " + line).join("\n");
+    const src = String(source == null ? "" : source).trim();
+    if (src) out += "\n>\n> — " + src;
+    return out;
+}
+/** 笔记文件引用：只生成隐式位置信息行（文件 + 精确行:列 + 字数），不含原文，由 DSH 自行读取。
+ *  from/to 为 Obsidian 编辑器的 0-based {line, ch}；显示为 1-based 行:列。
+ *  alias 为 frontmatter aliases 的首个别名；空则输出 [[path]]，非空输出 [[path|alias]]。 */
+function formatNoteReference(filePath, alias, from, to, charCount) {
+    const p = String(filePath == null ? "" : filePath).replace(/^\/+/, "");
+    if (!p) return "";
+    const al = String(alias == null ? "" : alias).replace(/[|\]]/g, "").trim();
+    const link = al ? `[[${p}|${al}]]` : `[[${p}]]`;
+    const l1 = (Number(from && from.line) || 0) + 1;
+    const c1 = (Number(from && from.ch) || 0) + 1;
+    const l2 = (Number(to && to.line) || 0) + 1;
+    const c2 = (Number(to && to.ch) || 0) + 1;
+    const range = l1 === l2 ? `L${l1}:C${c1}-C${c2}` : `L${l1}:C${c1}-L${l2}:C${c2}`;
+    return `> 引用 ${link} ${range} · ${Math.max(0, Number(charCount) || 0)} 字`;
+}
+/** 取 frontmatter aliases 的第一个非空别名（支持数组或逗号分隔字符串）。 */
+function noteAliasOf(app, file) {
+    try {
+        const cache = app && app.metadataCache && app.metadataCache.getFileCache ? app.metadataCache.getFileCache(file) : null;
+        const fm = cache && cache.frontmatter ? cache.frontmatter : null;
+        if (!fm) return "";
+        const a = fm.aliases !== undefined ? fm.aliases : fm.alias;
+        if (Array.isArray(a)) { const hit = a.find((x) => x != null && String(x).trim()); return hit != null ? String(hit).trim() : ""; }
+        if (typeof a === "string") { const hit = a.split(/[,，]/).map((x) => x.trim()).find(Boolean); return hit || ""; }
+        return a != null ? String(a).trim() : "";
+    } catch (_e) { return ""; }
 }
 /* ==== LINK-PURE-END ==== */
 
@@ -3076,7 +3105,7 @@ class DshFold {
             case "step/start": {
                 const d = (ev.data || {});
                 const key = `st:${d.id != null ? d.id : `${d.turn != null ? d.turn : "?"}-${d.step != null ? d.step : "?"}`}`;
-                this._toolActivity({ key, name: d.title || d.name, label: `📍 ${d.title || d.name || `步骤 ${d.step != null ? d.step : ""}`}`.trim() });
+                this._toolActivity({ key, name: d.title || d.name, label: `步骤：${d.title || d.name || `步骤 ${d.step != null ? d.step : ""}`}`.trim() });
                 break;
             }
             case "step/end": {
@@ -3160,7 +3189,7 @@ class DshFold {
                 this._finishTool(`sa:${chunk.subagentId != null ? chunk.subagentId : (chunk.id != null ? chunk.id : "")}`, foldResultPreviewOf(chunk.result), !!chunk.error);
                 break;
             case "step-start":
-                this._toolActivity({ key: `st:${chunk.id != null ? chunk.id : this._lastSeq}`, name: chunk.title, label: `📍 ${chunk.title || chunk.name || "步骤"}` });
+                this._toolActivity({ key: `st:${chunk.id != null ? chunk.id : this._lastSeq}`, name: chunk.title, label: `步骤：${chunk.title || chunk.name || ""}` });
                 break;
             case "step-end":
                 this._finishTool(`st:${chunk.id != null ? chunk.id : ""}`, "", false);
@@ -3219,7 +3248,7 @@ class DshFold {
         }
         const act = {
             key: init.key,
-            kind: init.kind != null ? init.kind : (init.label.startsWith("👥") ? "subagent" : (init.label.startsWith("👤") ? "agent" : (init.label.startsWith("📍") ? "step" : "tool"))),
+            kind: init.kind != null ? init.kind : (init.label.startsWith("👥") ? "subagent" : (init.label.startsWith("👤") ? "agent" : (init.label.startsWith("步骤") ? "step" : "tool"))),
             label: init.label,
             detail: foldArgsPreview(init.args),
             state: "running",
@@ -3991,7 +4020,7 @@ class DshNativeView extends ItemView {
         return VIEW_TYPE;
     }
     getDisplayText() {
-        return "DeepSeek Harness";
+        return "DeepSeek Harbor";
     }
     getIcon() {
         return "dsh-whale"; // 与 ribbon 同款鲸鱼图标（onload 时已 addIcon 注册）
@@ -4166,7 +4195,7 @@ class DshNativeView extends ItemView {
             this.messagesEl.addEventListener("click", onChatLink);
             this.messagesEl.addEventListener("auxclick", onChatLink);
         } catch (e) { /* 非致命 */ }
-        // 3.1c) 选中聊天文字右键 → 引用到输入框（对齐 DSH web 的「引用文本」；格式为 Markdown blockquote）
+        // 3.1c) 聊天选区右键 → 引用到 DSH 输入框（右键菜单为唯一引用入口，不显示悬浮按钮）
         try {
             this.messagesEl.addEventListener("contextmenu", (e) => {
                 const sel = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
@@ -4179,10 +4208,6 @@ class DshNativeView extends ItemView {
                 menu.addItem((item) => item.setTitle("引用到 DSH 输入框").setIcon("quote").onClick(() => { this.insertQuoteToInput(text); }));
                 if (menu.showAtMouseEvent) menu.showAtMouseEvent(e);
             });
-            // 对齐 DSH web：选中聊天文字出现悬浮「引用文本」按钮
-            const refreshQuoteBtn = () => this.updateChatQuoteButton();
-            this.registerDomEvent(document, "mouseup", refreshQuoteBtn);
-            this.registerDomEvent(document, "selectionchange", refreshQuoteBtn);
         } catch (e) { /* 非致命 */ }
         // 3.2) 向上翻页 + 自动滚动追踪：滚到顶部拉更早历史；用户上滑后暂停自动滚动，回到底部恢复
         try {
@@ -4385,7 +4410,6 @@ class DshNativeView extends ItemView {
     async onClose() {
         this.stopElapsed();
         this.closeWs();
-        try { this.hideChatQuoteButton(); } catch (_e) { /* ignore */ }
         try { if (this._scrollBtnRO) { this._scrollBtnRO.disconnect(); this._scrollBtnRO = null; } } catch (_e) { /* ignore */ }
         try {
             if (this._onWinResize && typeof window !== "undefined" && window.removeEventListener) {
@@ -5986,6 +6010,9 @@ class DshNativeView extends ItemView {
     setStatus(state) {
         if (!this.statusDot) return;
         this.statusDot.className = "dsh-status-dot " + (state === "online" ? "online" : state === "connecting" ? "connecting" : "offline");
+        const label = state === "online" ? "已连接 DSH" : state === "connecting" ? "正在连接 DSH…" : "未连接 DSH";
+        this.statusDot.setAttribute("title", label);
+        this.statusDot.setAttribute("aria-label", label);
     }
 
     /* ---------- Phase 6：附件 + @ 文件补全 + 图片粘贴 ---------- */
@@ -6090,56 +6117,18 @@ class DshNativeView extends ItemView {
         this.renderAttachments();
     }
 
-    /** 选中聊天区文字时显示悬浮「引用文本」按钮（对齐 DSH web QuoteSelectionAction）；无选区则隐藏。 */
-    updateChatQuoteButton() {
-        try {
-            const sel = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
-            const text = sel ? String(sel.toString() || "") : "";
-            const anchor = sel && sel.anchorNode;
-            const inChat = !!(anchor && this.messagesEl && this.messagesEl.contains(anchor));
-            if (!text.trim() || !inChat) { this.hideChatQuoteButton(); return; }
-            let rect = null;
-            try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch (_e) { /* ignore */ }
-            if (!rect || (!rect.width && !rect.height)) { this.hideChatQuoteButton(); return; }
-            const doc = this.messagesEl.ownerDocument || document;
-            let btn = this._chatQuoteBtn;
-            if (!btn || btn.ownerDocument !== doc) {
-                btn = doc.createElement("button");
-                btn.type = "button";
-                btn.className = "dsh-chat-quote-btn";
-                btn.textContent = "引用文本";
-                btn.addEventListener("mousedown", (e) => e.preventDefault());
-                btn.addEventListener("click", (e) => {
-                    e.preventDefault();
-                    const s2 = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
-                    const t2 = (this._chatQuoteText || (s2 ? String(s2.toString() || "") : "")).trim();
-                    this.hideChatQuoteButton();
-                    if (t2) this.insertQuoteToInput(t2);
-                    try { if (s2 && s2.removeAllRanges) s2.removeAllRanges(); } catch (_e2) { /* ignore */ }
-                });
-                doc.body.appendChild(btn);
-                this._chatQuoteBtn = btn;
-            }
-            this._chatQuoteText = text;
-            const winW = (typeof window !== "undefined" && window.innerWidth) || 500;
-            const left = Math.max(8, Math.min(rect.left + rect.width / 2 - 32, winW - 80));
-            let top = rect.top - 34;
-            if (top < 8) top = rect.bottom + 6;
-            btn.style.left = left + "px";
-            btn.style.top = top + "px";
-            btn.style.display = "";
-        } catch (_e) { /* 非致命 */ }
-    }
-    hideChatQuoteButton() {
-        if (this._chatQuoteBtn) {
-            try { this._chatQuoteBtn.style.display = "none"; } catch (_e) { /* ignore */ }
-        }
-    }
-
-    /** 把选中文字以 DSH 引用格式（> 行）插入输入框光标处；返回是否插入。 */
-    insertQuoteToInput(text) {
-        const quote = formatQuoteText(text);
+    /** 把选中文字以 DSH 引用格式（> 行）插入输入框光标处；source 可选来源标注。返回是否插入。 */
+    insertQuoteToInput(text, source) {
+        const quote = formatQuoteText(text, source);
         if (!quote) return false;
+        return this._insertInputBlock(quote, "已引用到 DSH 输入框");
+    }
+    /** 笔记文件引用：只插入位置信息行（不粘贴原文），由 DSH 自行读取文件处理。 */
+    insertReferenceToInput(refLine) {
+        if (!refLine) return false;
+        return this._insertInputBlock(refLine, "已引用笔记位置（不含原文）");
+    }
+    _insertInputBlock(block, noticeText) {
         if (!this.inputEl) { new Notice("DSH 输入框未就绪"); return false; }
         const el = this.inputEl;
         const start = typeof el.selectionStart === "number" ? el.selectionStart : el.value.length;
@@ -6147,13 +6136,14 @@ class DshNativeView extends ItemView {
         const before = el.value.slice(0, start);
         const after = el.value.slice(end);
         const lead = before && !/\s$/.test(before) ? "\n" : "";
-        const tail = after ? (/^\s/.test(after) ? "" : " ") : " ";
-        el.value = before + lead + quote + tail + after;
-        const pos = (before + lead + quote + tail).length;
+        // 空输入框/末尾插入时留一个空行，保证引用块与随后输入的文字在 Markdown 中分开
+        const tail = after ? (/^\s/.test(after) ? "" : " ") : "\n\n";
+        el.value = before + lead + block + tail + after;
+        const pos = (before + lead + block + tail).length;
         try { el.setSelectionRange(pos, pos); } catch (_e) { /* ignore */ }
         try { el.dispatchEvent(new Event("input", { bubbles: true })); } catch (_e) { /* ignore */ }
         try { el.focus(); } catch (_e) { /* ignore */ }
-        new Notice("已引用到 DSH 输入框");
+        new Notice(noticeText || "已引用到 DSH 输入框");
         return true;
     }
 
@@ -6717,7 +6707,7 @@ class DshNativeView extends ItemView {
             if (!summary) {
                 summary = {};
                 summary.root = this._activityHolder.createDiv("dsh-activity is-active dsh-activity-overflow");
-                summary.icon = summary.root.createSpan("dsh-activity-icon"); summary.icon.textContent = "📦";
+                summary.icon = summary.root.createSpan("dsh-activity-icon"); dshSetIcon(summary.icon, "package", "📦");
                 summary.text = summary.root.createSpan("dsh-activity-text");
                 summary.text.textContent = "更多活动";
                 summary.detail = summary.root.createSpan("dsh-activity-detail");
@@ -6744,7 +6734,7 @@ class DshNativeView extends ItemView {
                 const task = data.task || data.description || "";
                 return "👥 子代理：" + (data.name || data.agentId || data.subagentId || "工作") + (task ? "（" + task.slice(0, 30) + "）" : "");
             }
-            if (t === "step-start" || t === "step-end") return "📍 步骤：" + (data.title || data.name || data.step || "");
+            if (t === "step-start" || t === "step-end") return "步骤：" + (data.title || data.name || data.step || "");
             return "· " + t;
         })();
         if (!row) {
@@ -6756,7 +6746,8 @@ class DshNativeView extends ItemView {
             row.status = row.head.createSpan("dsh-tool-status dsh-tool-status-running");
             row.status.createSpan("dsh-tool-spin");
             row.glyph = row.head.createSpan("dsh-activity-glyph");
-            row.glyph.textContent = this._toolGlyph(data.name || data.toolName);
+            const isStep = t === "step-start" || t === "step-end";
+            dshSetIcon(row.glyph, isStep ? "circle-dot" : this._toolIcon(data.name || data.toolName), isStep ? "•" : this._toolGlyph(data.name || data.toolName));
             row.text = row.head.createSpan("dsh-activity-text"); row.text.textContent = label;
             if (t === "agent-start" || t === "subagent-start" || t === "agent-end" || t === "subagent-end") {
                 row.head.createSpan("dsh-activity-badge").textContent = "子代理";
@@ -7469,8 +7460,17 @@ class DshNativeView extends ItemView {
     renderTurnErrorBlock(parentEl, err) {
         if (!parentEl || !err) return;
         const box = parentEl.createDiv("dsh-turn-error");
-        box.createDiv("dsh-turn-error-title").textContent = err.code ? `⚠️ 本回合失败 · ${err.code}` : "⚠️ 本回合失败";
-        box.createDiv("dsh-turn-error-body").textContent = err.message || "服务端未提供错误详情";
+        box.createDiv("dsh-turn-error-title").textContent = err.code ? `本回合失败 · ${err.code}` : "本回合失败";
+        const errText = String(err.message || "服务端未提供错误详情");
+        if (errText.length > 180) {
+            const firstLine = errText.split("\n")[0];
+            box.createDiv("dsh-turn-error-summary").textContent = firstLine.length > 180 ? firstLine.slice(0, 180) + "…" : firstLine;
+            const det = box.createEl("details", { cls: "dsh-turn-error-details" });
+            det.createEl("summary", { text: "查看错误详情" });
+            det.createEl("pre", { cls: "dsh-turn-error-body", text: errText });
+        } else {
+            box.createDiv("dsh-turn-error-body").textContent = errText;
+        }
         box.createDiv("dsh-turn-error-hint").textContent =
             "消息已送达 DSH，但这一轮没有跑起来（模型/服务端错误）。同一会话在 DSH 网页版可见完整报错。";
     }
@@ -7529,6 +7529,22 @@ class DshNativeView extends ItemView {
     }
 
     /** 工具名 → 行内图标（对齐 VSCode ActivityCard 的 toolIcon 分类）。 */
+    /** 工具名 → Lucide 图标名（与头部/底栏图标统一；找不到时用 _toolGlyph 字形兜底）。 */
+    _toolIcon(name) {
+        const n = String(name || "").toLowerCase();
+        if (/read|view|cat$/.test(n)) return "eye";
+        if (/edit|write|str-replace|patch/.test(n)) return "pencil";
+        if (/grep|glob|search|find/.test(n)) return "search";
+        if (/pwsh|bash|shell|terminal/.test(n)) return "terminal";
+        if (/todo|task/.test(n)) return "list-todo";
+        if (/web|fetch|browser/.test(n)) return "globe";
+        if (/subagent|agent|workflow|ralph/.test(n)) return "bot";
+        if (/skill/.test(n)) return "puzzle";
+        if (/goal|plan/.test(n)) return "target";
+        if (/diff/.test(n)) return "file-text";
+        return "wrench";
+    }
+
     _toolGlyph(name) {
         const n = String(name || "").toLowerCase();
         if (/read|view|cat$/.test(n)) return "👁";
@@ -7580,7 +7596,7 @@ class DshNativeView extends ItemView {
             let summary = holder.querySelector(".dsh-activity-overflow");
             if (!summary) {
                 summary = holder.createDiv("dsh-activity dsh-activity-overflow");
-                summary.createSpan("dsh-activity-icon").textContent = "📦";
+                const sumIcon = summary.createSpan("dsh-activity-icon"); dshSetIcon(sumIcon, "package", "📦");
                 summary.createSpan("dsh-activity-text").textContent = "更多活动";
                 summary.createSpan("dsh-activity-detail").className = "dsh-activity-detail";
             }
@@ -7595,7 +7611,9 @@ class DshNativeView extends ItemView {
         const status = head.createSpan("dsh-tool-status dsh-tool-status-" + (act.state === "error" ? "failed" : act.state === "running" ? "running" : "done"));
         if (act.state === "running") status.createSpan("dsh-tool-spin");
         else status.textContent = act.state === "error" ? "✕" : "✓";
-        head.createSpan("dsh-activity-glyph").textContent = this._toolGlyph(act.name);
+        const rowGlyph = head.createSpan("dsh-activity-glyph");
+        const rowIsStep = act.kind === "step";
+        dshSetIcon(rowGlyph, rowIsStep ? "circle-dot" : this._toolIcon(act.name), rowIsStep ? "•" : this._toolGlyph(act.name));
         head.createSpan("dsh-activity-text").textContent = act.label;
         if (act.kind === "subagent") head.createSpan("dsh-activity-badge").textContent = "子代理";
         if (this._isEditTool(act.name)) head.createSpan("dsh-activity-badge dsh-activity-badge-edit").textContent = "编辑";
@@ -7763,7 +7781,8 @@ class DshNativeView extends ItemView {
     // 内含停止按钮（仅运行中可见），Esc 亦可中断（Phase A）
     setLiveBar(text) {
         if (!this.liveBar) return;
-        if (this.liveBarLabel) this.liveBarLabel.textContent = text; // 文案与 VSCode 一致（正在执行：… / 思考中…），旋转指示由 .dsh-spinner 承担
+        // 具体步骤已在消息区活动行显示；livebar 只保留通用运行态，避免重复「步骤：N」
+        if (this.liveBarLabel) this.liveBarLabel.textContent = "正在运行…";
         this.liveBar.style.display = "flex";
     }
     clearLiveBar() {
@@ -7854,12 +7873,8 @@ class DshNativeView extends ItemView {
         const items = [];
         if (stats || elapsed) items.push({ icon: "gauge", text: stats || `已运行 ${elapsed}`, title: "轮次 · 步数 · 生成速度" });
         if (tp.hitPct !== null && tp.hitPct !== undefined) items.push({ icon: "target", text: `${tp.hitPct}%`, title: `缓存命中率 ${tp.hitPct}%` });
-        if (tp.input || tp.output) {
-            const parts = [];
-            if (tp.input) parts.push(tp.input);
-            if (tp.output) parts.push(`输出 ${tp.output}`);
-            items.push({ icon: "database", text: parts.join(" · "), title: `Token 用量：总输入 ${tp.input || "0"}${tp.output ? ` · 输出 ${tp.output}` : ""}` });
-        }
+        if (tp.input) items.push({ icon: "database", text: tp.input, title: `Token 用量：总输入 ${tp.input}` });
+        if (tp.output) items.push({ icon: "whole-word", text: tp.output, title: `输出 token：${tp.output}` });
         if (ratio) items.push({ icon: "book-open-text", text: ratio, title: "上下文占用比例" });
         if (!items.length) { this.composerMeta.style.display = "none"; return; }
         this.composerMeta.empty();
@@ -8674,14 +8689,7 @@ class DshNativeSettingTab extends PluginSettingTab {
                         await this.plugin.saveSettings();
                     })
             );
-        // 5) 收发：两个开关（都是"人话"，留在常用）
-        new Setting(containerEl).setName("框选发送按钮").setDesc("在编辑器框选文字后，选区旁显示「发送到 DSH」浮动按钮（命令面板与右键菜单始终可用）。").addToggle((t) =>
-            t.setValue(this.plugin.settings.selectionButton).onChange(async (v) => {
-                this.plugin.settings.selectionButton = v;
-                await this.plugin.saveSettings();
-                if (!v) this.plugin.hideSelectionButton();
-            })
-        );
+        // 5) 收发开关
         new Setting(containerEl).setName("发送后自动打开面板").setDesc("从笔记发送文字到 DSH 后，自动打开/聚焦 DSH 面板查看回复。").addToggle((t) =>
             t.setValue(this.plugin.settings.openPanelOnSend).onChange(async (v) => {
                 this.plugin.settings.openPanelOnSend = v;
@@ -8848,7 +8856,7 @@ function dshWikilinkClientBoot(cfg) {
             st.id = "dsh-owl-css";
             st.textContent = ".dsh-wikilink{color:var(--link-color,var(--text-accent,#7b6cd9));text-decoration:underline;text-underline-offset:2px;cursor:pointer}"
                 + ".dsh-wikilink:hover{opacity:.85}"
-                + ".dsh-wikilink.is-unresolved{color:#d9b156;text-decoration-style:dashed;opacity:.9}";
+                + ".dsh-wikilink.is-unresolved{color:var(--link-unresolved-color,#d9b156);text-decoration-style:dashed;opacity:var(--link-unresolved-opacity,.9)}";
             document.head.appendChild(st);
         } catch (_e) { /* ignore */ }
     }
@@ -9209,6 +9217,7 @@ class DshNativePlugin extends Plugin {
     }
 
     async onload() {
+        try { document.querySelectorAll(".dsh-native-send-btn, .dsh-chat-quote-btn").forEach((el) => el.remove()); } catch (_e) { /* ignore */ }
         await this.loadSettings();
         // activePort/activeKind：本次会话实际连接的实例（由 resolveActiveInstance() 探活后写定）。
         // 先给个临时值（旧版端口），boot() 会先探活再改。
@@ -9291,16 +9300,10 @@ class DshNativePlugin extends Plugin {
 
         this.addSettingTab(new DshNativeSettingTab(this.app, this));
 
-        // 框选浮动发送按钮：Obsidian 无选区工作区事件，由文档级 mouseup/keyup/selectionchange 驱动
-        const onSel = () => this.onSelectionEvent(true);
-        this.registerDomEvent(document, "mouseup", onSel);
-        this.registerDomEvent(document, "keyup", onSel);
-        this.registerDomEvent(document, "selectionchange", () => this.onSelectionEvent(false));
-
         // 已启用 DSH Web 双链增强：每次加载同步最新 index.mjs / config.json（vault 路径或笔记列表变化）
         if (this.settings.dshWebWikilink) { try { this.setupDshWebWikilink(); } catch (_e) { /* 非致命 */ } }
 
-        // 笔记编辑器选中文字右键 → 引用到 DSH 输入框（与聊天内右键引用同一格式）
+        // 笔记编辑器选区右键 → 引用到 DSH 输入框（只注入位置行：文件 + 行:列 + 字数，不含原文，由 DSH 自行读取）
         try {
             this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor) => {
                 const sel = editor && editor.getSelection ? editor.getSelection() : "";
@@ -9308,13 +9311,23 @@ class DshNativePlugin extends Plugin {
                 menu.addItem((item) => item.setTitle("引用到 DSH 输入框").setIcon("quote").onClick(() => {
                     const view = this.getView();
                     if (!view) { new Notice("请先打开 DSH 面板"); return; }
-                    view.insertQuoteToInput(sel);
+                    const active = this.app.workspace.getActiveFile && this.app.workspace.getActiveFile();
+                    if (!active || !active.path) { new Notice("无法获取当前笔记路径"); return; }
+                    let from = null, to = null;
+                    try {
+                        from = editor.getCursor ? editor.getCursor("from") : null;
+                        to = editor.getCursor ? editor.getCursor("to") : null;
+                    } catch (_e) { /* fallback below */ }
+                    if (!from || !to) { new Notice("无法获取选区行:列"); return; }
+                    const chars = Array.from(String(sel).trim()).length;
+                    view.insertReferenceToInput(formatNoteReference(active.path, noteAliasOf(this.app, active), from, to, chars));
                 }));
             }));
         } catch (_e) { /* 非致命 */ }
     }
 
     onunload() {
+        try { document.querySelectorAll(".dsh-native-send-btn, .dsh-chat-quote-btn").forEach((el) => el.remove()); } catch (_e) { /* ignore */ }
         this.closeDshWs();
         this.serviceManager.dispose();
     }
@@ -9987,71 +10000,6 @@ class DshNativePlugin extends Plugin {
         // 打开**实际连接的**那个实例（桌面版自动发现端口 / 旧版自定义端口），不是设置里的默认端口
         const base = this.activeBaseUrl || `http://127.0.0.1:${this.activePort || this.settings.port}`;
         this.openInBrowser(base.replace(/\/+$/u, "") + "/");
-    }
-
-    /* ===== 框选文字浮动「发送到 DSH」按钮 ===== */
-    onSelectionEvent(reposition) {
-        if (!this.settings.selectionButton) {
-            this.hideSelectionButton();
-            return;
-        }
-        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-        const editor = view ? view.editor : null;
-        const text = editor && editor.getSelection ? editor.getSelection().trim() : "";
-        if (!text) {
-            this.hideSelectionButton();
-            return;
-        }
-        const changed = text !== this._lastSelText;
-        this._lastSelText = text;
-        this._pendingSelText = text;
-        if (!this._selBtn) {
-            const btn = document.createElement("button");
-            btn.className = "dsh-native-send-btn";
-            btn.textContent = "发送到 DSH";
-            btn.addEventListener("click", () => {
-                const send = this._pendingSelText;
-                this.hideSelectionButton();
-                this.sendCurrentNote();
-            });
-            btn.style.cssText =
-                "position:fixed;z-index:9999;padding:2px 8px;font-size:12px;cursor:pointer;" +
-                "background:var(--interactive-accent);color:var(--text-on-accent);border:none;" +
-                "border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3);";
-            document.body.appendChild(btn);
-            this._selBtn = btn;
-        }
-        if (changed || reposition) this._positionSelBtn(editor);
-    }
-    _positionSelBtn(editor) {
-        if (!this._selBtn) return;
-        try {
-            const el = editor.containerEl;
-            if (!el) return;
-            const rect = el.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            let left = rect.right - 8;
-            let top = rect.top + 8;
-            if (editor.coordsAtPos) {
-                const c = editor.coordsAtPos(editor.getCursor("from"));
-                if (c) {
-                    left = rect.left + c.left;
-                    top = rect.top + c.top - 8;
-                }
-            }
-            this._selBtn.style.left = Math.round(left) + "px";
-            this._selBtn.style.top = Math.round(top) + "px";
-        } catch (e) {
-            /* ignore */
-        }
-    }
-    hideSelectionButton() {
-        if (this._selBtn) {
-            this._selBtn.remove();
-            this._selBtn = null;
-        }
-        this._lastSelText = "";
-        this._pendingSelText = "";
     }
 
     async sendCurrentNote() {

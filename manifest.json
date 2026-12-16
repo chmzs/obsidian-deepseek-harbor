@@ -1,7 +1,7 @@
 {
     "id": "deepseek-harbor",
     "name": "DeepSeek Harbor",
-    "version": "0.8.5",
+    "version": "0.8.6",
     "minAppVersion": "1.7.2",
     "description": "DeepSeek-Harness (DSH) native sidebar for Obsidian: chat, tools, wikilinks and attachments, with automatic local DSH discovery and custom HTTPS.",
     "author": "chmzs",

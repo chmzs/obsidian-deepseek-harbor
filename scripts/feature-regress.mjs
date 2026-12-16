@@ -177,7 +177,7 @@ const mkApi = (handler) => {
     check("鲸鱼图标注册（addIcon dsh-whale + DSH_WHALE_SVG）",
         /addIcon\("dsh-whale", DSH_WHALE_SVG\)/.test(mainSrc) && /const DSH_WHALE_SVG = '<svg/.test(mainSrc));
     check("面板 getIcon 与 ribbon 均为 dsh-whale（无 bot 回退）",
-        /getIcon\(\)\s*\{\s*return "dsh-whale";/.test(mainSrc) && /addRibbonIcon\("dsh-whale"/.test(mainSrc) && !/return "bot"/.test(mainSrc));
+        /getIcon\(\)\s*\{\s*return "dsh-whale";/.test(mainSrc) && /addRibbonIcon\("dsh-whale"/.test(mainSrc) && !/getIcon\(\)\s*\{\s*return "bot"/.test(mainSrc));
     check("流式渲染节流 + 相同签名跳过重渲染",
         /const delay = this\._turnDone \? 16 : 150;/.test(mainSrc) && /this\._lastRenderSig === sig/.test(mainSrc));
 }
@@ -517,7 +517,7 @@ const mkApi = (handler) => {
         /this\._setSendIcon\("arrow-up", "↑"\)/.test(mainSrc) &&
         /this\._setSendIcon\("square", "■"\)/.test(mainSrc) &&
         /return `\$\{Math\.min\(100/.test(mainSrc) &&
-        /if \(tp\.output\) parts\.push\(`输出 \$\{tp\.output\}`\)/.test(mainSrc) &&
+        /items\.push\(\{ icon: "whole-word", text: tp\.output, title:/.test(mainSrc) &&
         /items\.push\(\{ icon: "gauge"/.test(mainSrc) &&
         /items\.push\(\{ icon: "target"/.test(mainSrc) &&
         /items\.push\(\{ icon: "database"/.test(mainSrc) &&

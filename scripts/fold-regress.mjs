@@ -96,7 +96,7 @@ const check = (name, ok, detail = "") => {
     ]);
     const turn = f.items[f.items.length - 1];
     const act = turn && turn.activities[0];
-    check("步骤卡配对完结", act && act.state === "done" && act.kind === "step" && act.label.includes("📍"), act ? `${act.kind}/${act.state}/${act.label}` : "no-act");
+    check("步骤卡配对完结", act && act.state === "done" && act.kind === "step" && act.label.includes("步骤"), act ? `${act.kind}/${act.state}/${act.label}` : "no-act");
 }
 
 // 6. 子代理伪装 tool/call → 👥 换脸
