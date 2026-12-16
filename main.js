@@ -3855,7 +3855,7 @@ function outlineTitleOf(text) {
 }
 
 /** 上下文占用（对齐 DSH Web contextOccupancy）：contextPressure 投影 {projectedTokens?, pressureTokens?, contextWindow}。
- *  返回「上下文 67%」，缺字段返回空串；上限 100%。 */
+ *  返回「67%」（图标+悬停 title 说明含义），缺字段返回空串；上限 100%。 */
 function contextOccupancyLine(pressure) {
     const p = pressure && typeof pressure === "object" ? pressure : null;
     if (!p) return "";
@@ -3863,7 +3863,7 @@ function contextOccupancyLine(pressure) {
     const cw = Number(p.contextWindow) || 0;
     const it = Number(used) || 0;
     if (!(cw > 0 && it > 0)) return "";
-    return `上下文 ${Math.min(100, Math.round((100 * it) / cw))}%`;
+    return `${Math.min(100, Math.round((100 * it) / cw))}%`;
 }
 
 /** 会话节奏行（对齐 DSH Web composer-meta 统计段）：turns/steps/decode 速率。 */
@@ -7862,7 +7862,7 @@ class DshNativeView extends ItemView {
         if (tp.input || tp.output) {
             const parts = [];
             if (tp.input) parts.push(tp.input);
-            if (tp.output) parts.push(`↓${tp.output}`);
+            if (tp.output) parts.push(`输出 ${tp.output}`);
             items.push({ icon: "database", text: parts.join(" · "), title: `Token 用量：总输入 ${tp.input || "0"}${tp.output ? ` · 输出 ${tp.output}` : ""}` });
         }
         if (ratio) items.push({ icon: "book-open-text", text: ratio, title: "上下文占用比例" });

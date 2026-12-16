@@ -251,9 +251,9 @@ const mkApi = (handler) => {
     check("outlineTitleOf 优先 Markdown 标题", T.outlineTitleOf("# 一级标题\n正文") === "一级标题" && T.outlineTitleOf("### 小节 ###") === "小节");
     check("outlineTitleOf 无标题取首行前 40 字", T.outlineTitleOf("\n  第一行正文很长很长\n第二行") === "第一行正文很长很长");
     check("outlineTitleOf 空文本返回空串", T.outlineTitleOf("   \n") === "");
-    check("contextOccupancyLine 用 projectedTokens/contextWindow 算百分比", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }) === "上下文 67%", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }));
-    check("contextOccupancyLine 缺 projectedTokens 回退 pressureTokens", T.contextOccupancyLine({ pressureTokens: 250, contextWindow: 1000 }) === "上下文 25%");
-    check("contextOccupancyLine 缺字段/空返回空，且上限 100%", T.contextOccupancyLine(null) === "" && T.contextOccupancyLine({ projectedTokens: 100 }) === "" && T.contextOccupancyLine({ projectedTokens: 5000, contextWindow: 1000 }) === "上下文 100%");
+    check("contextOccupancyLine 用 projectedTokens/contextWindow 算百分比", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }) === "67%", T.contextOccupancyLine({ projectedTokens: 669128, pressureTokens: 667894, contextWindow: 1000000 }));
+    check("contextOccupancyLine 缺 projectedTokens 回退 pressureTokens", T.contextOccupancyLine({ pressureTokens: 250, contextWindow: 1000 }) === "25%");
+    check("contextOccupancyLine 缺字段/空返回空，且上限 100%", T.contextOccupancyLine(null) === "" && T.contextOccupancyLine({ projectedTokens: 100 }) === "" && T.contextOccupancyLine({ projectedTokens: 5000, contextWindow: 1000 }) === "100%");
     check("会话目录接线：按钮 + sheet + scrollIntoView + data-turn-no",
         /this\.tocBtn\.addEventListener\("click", \(\) => this\.openTocSheet\(\)\)/.test(mainSrc) &&
         /_renderTocBody\(body\)/.test(mainSrc) && /scrollIntoView\(\{ behavior: "smooth", block: "start" \}\)/.test(mainSrc) &&
@@ -516,7 +516,8 @@ const mkApi = (handler) => {
         /setIcon\(this\._sendIcon, name\)/.test(mainSrc) &&
         /this\._setSendIcon\("arrow-up", "↑"\)/.test(mainSrc) &&
         /this\._setSendIcon\("square", "■"\)/.test(mainSrc) &&
-        /上下文 \$\{Math\.min\(100/.test(mainSrc) &&
+        /return `\$\{Math\.min\(100/.test(mainSrc) &&
+        /if \(tp\.output\) parts\.push\(`输出 \$\{tp\.output\}`\)/.test(mainSrc) &&
         /items\.push\(\{ icon: "gauge"/.test(mainSrc) &&
         /items\.push\(\{ icon: "target"/.test(mainSrc) &&
         /items\.push\(\{ icon: "database"/.test(mainSrc) &&
