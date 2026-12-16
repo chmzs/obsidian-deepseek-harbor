@@ -6,11 +6,22 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Obsidian](https://img.shields.io/badge/Obsidian-%E2%89%A51.7.2-purple)](https://obsidian.md)
 [![Desktop only](https://img.shields.io/badge/platform-desktop-lightgrey)]()
+[![Obsidian Community](https://img.shields.io/badge/Obsidian%20Community-View%20plugin-7c6ce7?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/deepseek-harbor)
 [中文说明](./README.zh.md)
+
+**[View DeepSeek Harbor on Obsidian Community →](https://community.obsidian.md/plugins/deepseek-harbor)**
+
+![DeepSeek Harbor — a native DeepSeek-Harness sidebar for Obsidian](docs/assets/promo-hero.png)
 
 DeepSeek Harbor embeds your local DeepSeek-Harness (DSH) agent into an Obsidian sidebar without an iframe or a browser. It talks directly to the local DSH service with an Obsidian-native UI, so your vault theme, wikilinks, notes, and attachments stay part of the conversation.
 
 > **Privacy:** the plugin connects only to the DSH instance you configure (local desktop app, local `dsh web`, or your own HTTPS server). It does not send data to any third-party service.
+
+## Screenshots
+
+![DeepSeek Harbor feature overview](docs/assets/promo-features.png)
+
+![DeepSeek Harbor connection modes and composer controls](docs/assets/promo-connections.png)
 
 ## Features
 

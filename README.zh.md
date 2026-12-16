@@ -8,6 +8,11 @@
 [![License](https://img.shields.io/github/license/chmzs/obsidian-deepseek-harbor)](./LICENSE)
 [![Min Obsidian](https://img.shields.io/badge/Obsidian-%E2%89%A51.7.2-7c3aed)](https://obsidian.md)
 [![Desktop only](https://img.shields.io/badge/platform-desktop-2563eb)](#系统要求)
+[![Obsidian Community](https://img.shields.io/badge/Obsidian%20Community-View%20plugin-7c6ce7?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/deepseek-harbor)
+
+**[在 Obsidian 社区查看 DeepSeek Harbor →](https://community.obsidian.md/plugins/deepseek-harbor)**
+
+![DeepSeek Harbor 宣传图](docs/assets/promo-hero.png)
 
 DeepSeek Harbor 是一个 Obsidian 桌面插件：它不套网页 iframe，而是用 Obsidian 原生 UI 直连本地 **DeepSeek-Harness（DSH）** 服务，把 DSH 的智能体对话、工具执行、文件操作和技能系统直接嵌进你的笔记工作流。
 
