@@ -12,8 +12,8 @@ if (!block) {
     console.error("FAIL 找不到 STATS-PURE 块");
     process.exit(1);
 }
-const ns = new Function(`${block[0]}\nreturn { fmtTokenCount, tokenLineOf };`)();
-const { fmtTokenCount, tokenLineOf } = ns;
+const ns = new Function(`${block[0]}\nreturn { fmtTokenCount, tokenLineOf, tokenPartsOf };`)();
+const { fmtTokenCount, tokenLineOf, tokenPartsOf } = ns;
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => {
@@ -46,6 +46,9 @@ check("K/M 缩写边界", fmtTokenCount(999) === "999" && fmtTokenCount(1000) ==
     && fmtTokenCount(1000000) === "1.0M" && fmtTokenCount(0) === "0",
     [999, 1000, 999999, 1000000, 0].map(fmtTokenCount).join(","));
 check("非数字字段按 0 处理（不抛 NaN）", tokenLineOf({ outputTokens: "abc", cacheReadTokens: null }) === "");
+
+check("tokenPartsOf 结构化拆分（缓存命中% / 总输入 / 输出）", JSON.stringify(tokenPartsOf(WIRE)) === JSON.stringify({ hitPct: 88, input: "4.0M", output: "69.9K" }), JSON.stringify(tokenPartsOf(WIRE)));
+check("tokenPartsOf 全零 → null/空串", JSON.stringify(tokenPartsOf({})) === JSON.stringify({ hitPct: null, input: "", output: "" }));
 
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

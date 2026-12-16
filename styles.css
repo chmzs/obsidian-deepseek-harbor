@@ -2242,3 +2242,41 @@ select.dsh-chip-btn { height: 24px; padding: 0 6px; }
     height: 12px;
     stroke-width: 2;
 }
+
+/* ==== v0.8.2 Lucide 图标统一：头部按钮 + 底栏指标 ==== */
+.dsh-native-header-top .dsh-icon-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2;
+}
+.dsh-native-header-top .dsh-icon-btn.dsh-icon-mini svg {
+    width: 12px;
+    height: 12px;
+}
+.dsh-composer-meta {
+    gap: 10px;
+    align-items: center;
+}
+.dsh-composer-meta .dsh-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.dsh-composer-meta .dsh-meta-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    flex: none;
+    color: var(--text-faint);
+}
+.dsh-composer-meta .dsh-meta-icon svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2;
+}
+.dsh-composer-meta .dsh-meta-text {
+    white-space: nowrap;
+}

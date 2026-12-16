@@ -512,12 +512,15 @@ const mkApi = (handler) => {
         /new ResizeObserver\(\(\) => this\.updateScrollBottomBtn\(\)\)/.test(mainSrc) &&
         /this\._scrollBtnRO\.observe\(this\.messagesEl\)/.test(mainSrc) &&
         /this\._scrollBtnRO\.disconnect\(\)/.test(mainSrc));
-    check("发送键使用 Lucide 图标（arrow-up / square）且保留字形降级；meta 行仅上下文改文字标签（其余原 emoji 保留）",
+    check("发送键使用 Lucide 图标（arrow-up / square）且保留字形降级；meta 行改为分项图标 DOM",
         /setIcon\(this\._sendIcon, name\)/.test(mainSrc) &&
         /this\._setSendIcon\("arrow-up", "↑"\)/.test(mainSrc) &&
         /this\._setSendIcon\("square", "■"\)/.test(mainSrc) &&
         /上下文 \$\{Math\.min\(100/.test(mainSrc) &&
-        /⏱ \$\{stats\}/.test(mainSrc) && /📚 \$\{Math\.round/.test(mainSrc) && !/◎/.test(mainSrc));
+        /items\.push\(\{ icon: "gauge"/.test(mainSrc) &&
+        /items\.push\(\{ icon: "target"/.test(mainSrc) &&
+        /items\.push\(\{ icon: "database"/.test(mainSrc) &&
+        /items\.push\(\{ icon: "dsh-square-text"/.test(mainSrc) && !/◎/.test(mainSrc));
 }
 
 // ---- 30. v0.7.45：代码块复制按钮定位 + 分叉线 Lucide 图标统一 ----
@@ -534,6 +537,22 @@ const mkApi = (handler) => {
         /setIcon\(fkIcon, "git-fork"\)/.test(mainSrc) &&
         /dsh-fork-label/.test(mainSrc) &&
         !/⑂/.test(mainSrc));
+}
+
+// ---- 31. v0.8.2：头部/底栏图标统一为 Lucide ----
+{
+    const st = (await import("node:fs")).readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    check("头部按钮：新会话 message-circle-plus / 目录 table-of-contents / 子代理 dsh-bot-check / 后台任务 dsh-circle-fading-check / 工作区 folder-kanban",
+        /dshSetIcon\(this\.newBtn, "message-circle-plus", "＋"\)/.test(mainSrc) &&
+        /dshSetIcon\(this\.tocBtn, "table-of-contents", "📑"\)/.test(mainSrc) &&
+        /dshSetIcon\(this\.subsBtn, "dsh-bot-check", "👥"\)/.test(mainSrc) &&
+        /dshSetIcon\(this\.jobsBtn, "dsh-circle-fading-check", "🧾"\)/.test(mainSrc) &&
+        /dshSetIcon\(this\.wsBtn, "folder-kanban", "▤"\)/.test(mainSrc) &&
+        /addIcon\(id, svg\)/.test(mainSrc));
+    check("底栏指标分项渲染：gauge/target/database/dsh-square-text 图标 + 文本 span；tokenPartsOf 结构化",
+        /function tokenPartsOf\(/.test(mainSrc) && /this\._tokenParts = tokenPartsOf\(/.test(mainSrc) &&
+        /\.dsh-composer-meta \.dsh-meta-item/.test(st) && /\.dsh-composer-meta \.dsh-meta-icon svg/.test(st) &&
+        /\.dsh-native-header-top \.dsh-icon-btn svg/.test(st));
 }
 
 console.log(`\n${pass}/${pass + fail} passed`);
