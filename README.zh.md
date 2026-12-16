@@ -14,6 +14,12 @@
 
 ![DeepSeek Harbor 宣传图](docs/assets/promo-hero.png)
 
+## 界面截图
+
+![DeepSeek Harbor 功能总览](docs/assets/promo-features.png)
+
+![DeepSeek Harbor 连接方式与底栏控件](docs/assets/promo-connections.png)
+
 DeepSeek Harbor 是一个 Obsidian 桌面插件：它不套网页 iframe，而是用 Obsidian 原生 UI 直连本地 **DeepSeek-Harness（DSH）** 服务，把 DSH 的智能体对话、工具执行、文件操作和技能系统直接嵌进你的笔记工作流。
 
 在侧边栏里和 DSH 对话，聊天中的 `[[wikilink]]` 可以直接点开对应笔记；选中的文字、当前笔记、图片和文件可以一键引用进输入框；DSH 没启动时插件会自己发现桌面版实例或拉起本地服务，也支持连接你自己的 HTTPS 服务器。
