@@ -210,6 +210,7 @@ const mkApi = (handler) => {
         fsMod.writeFileSync(pathMod.join(vaultRoot, "a.md"), "# a", "utf8");
         fsMod.writeFileSync(pathMod.join(vaultRoot, "sub", "b.md"), "# b", "utf8");
         fsMod.writeFileSync(pathMod.join(profileDir, "cordis.patch.yml"), "- id: other\n", "utf8");
+        fsMod.writeFileSync(pathMod.join(profileDir, "package.json"), JSON.stringify({ name: "dsh-profile-web", private: true, dependencies: { "dsh-ops": "0.5.8" } }, null, 2) + "\n", "utf8");
         const r = T.installDshWikilinkPlugin(profileDir, vaultRoot, "PaperBell");
         const pluginDir = pathMod.join(profileDir, "dsh-obsidian-wikilink");
         const linkPath = pathMod.join(profileDir, "node_modules", "dsh-obsidian-wikilink");
@@ -220,6 +221,9 @@ const mkApi = (handler) => {
         check("node_modules 可解析（链接或复制）", fsMod.existsSync(pathMod.join(linkPath, "index.mjs")));
         check("cordis.patch.yml 含 insert 条目",
             fsMod.readFileSync(pathMod.join(profileDir, "cordis.patch.yml"), "utf8").includes("dsh-obsidian-wikilink"));
+        const pkgAfter = JSON.parse(fsMod.readFileSync(pathMod.join(profileDir, "package.json"), "utf8"));
+        check("profile package.json 声明 link 依赖且保留原有依赖",
+            pkgAfter.dependencies["dsh-obsidian-wikilink"] === "link:./dsh-obsidian-wikilink" && pkgAfter.dependencies["dsh-ops"] === "0.5.8", JSON.stringify(pkgAfter.dependencies));
         // 用假 ctx 调生成的 apply，检查 tapIndex 注入内容
         const mod = await import("file:///" + pathMod.join(pluginDir, "index.mjs").replace(/\\/g, "/"));
         let tap = null;
@@ -232,6 +236,9 @@ const mkApi = (handler) => {
         check("卸载移除插件目录/链接/patch 条目",
             r2.ok && !fsMod.existsSync(pluginDir) && !fsMod.existsSync(linkPath) &&
             !fsMod.readFileSync(pathMod.join(profileDir, "cordis.patch.yml"), "utf8").includes("dsh-obsidian-wikilink"));
+        const pkgUn = JSON.parse(fsMod.readFileSync(pathMod.join(profileDir, "package.json"), "utf8"));
+        check("卸载同时移除 profile package.json 的 wikilink 依赖",
+            !Object.prototype.hasOwnProperty.call(pkgUn.dependencies, "dsh-obsidian-wikilink") && pkgUn.dependencies["dsh-ops"] === "0.5.8", JSON.stringify(pkgUn.dependencies));
     } finally {
         fsMod.rmSync(tmp, { recursive: true, force: true });
     }

@@ -8671,9 +8671,11 @@ class DshNativeSettingTab extends PluginSettingTab {
             .addToggle((t) => t.setValue(!!this.plugin.settings.dshWebWikilink).onChange(async (v) => {
                 this.plugin.settings.dshWebWikilink = v;
                 await this.plugin.saveSettings();
-                const r = v ? this.plugin.setupDshWebWikilink() : this.plugin.teardownDshWebWikilink();
-                if (r && r.ok) new Notice(v ? "已安装 DSH Web 双链增强，重启 DSH Web 后生效" : "已卸载 DSH Web 双链增强，重启 DSH Web 后生效");
-                else new Notice("操作失败：" + ((r && r.message) || "unknown"));
+                const r = v ? await this.plugin.setupDshWebWikilink() : await this.plugin.teardownDshWebWikilink();
+                if (r && r.ok) {
+                    new Notice(v ? "已安装 DSH Web 双链增强，重启 DSH Web 后生效" : "已卸载 DSH Web 双链增强，重启 DSH Web 后生效");
+                    if (r.warning) new Notice(r.warning, 8000);
+                } else new Notice("操作失败：" + ((r && r.message) || "unknown"));
             }));
         // 4) 发送模式（mode）
         new Setting(containerEl)
@@ -9080,7 +9082,35 @@ function patchCordisWikilink(text, enabled) {
     return crlf ? s.replace(/\n/g, "\r\n") : s;
 }
 
-/** 安装/更新极简 DSH Web 双链增强 profile 插件（写文件 + node_modules 链接 + cordis.patch.yml 条目）。 */
+/** 在 web profile 的 package.json 中声明/移除本地 wikilink 插件依赖（幂等；保留换行风格）。
+ *  这样 pnpm install / prune 会保留 node_modules 中的 link，而不是只靠手工 junction。 */
+function updateProfileWikilinkDependency(profileDir, enabled) {
+    const fsMod = require("fs");
+    const pathMod = require("path");
+    const pkgPath = pathMod.join(profileDir, "package.json");
+    let raw = "";
+    try { raw = fsMod.readFileSync(pkgPath, "utf8"); } catch (_e) { raw = ""; }
+    let pkg = null;
+    if (raw) { try { pkg = JSON.parse(raw); } catch (_e) { pkg = null; } }
+    if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) pkg = { name: "dsh-profile-web", private: true };
+    if (!pkg.dependencies || typeof pkg.dependencies !== "object" || Array.isArray(pkg.dependencies)) pkg.dependencies = {};
+    const spec = "link:./" + DSH_WIKILINK_PLUGIN_ID;
+    let changed = false;
+    if (enabled) {
+        if (pkg.dependencies[DSH_WIKILINK_PLUGIN_ID] !== spec) { pkg.dependencies[DSH_WIKILINK_PLUGIN_ID] = spec; changed = true; }
+    } else if (Object.prototype.hasOwnProperty.call(pkg.dependencies, DSH_WIKILINK_PLUGIN_ID)) {
+        delete pkg.dependencies[DSH_WIKILINK_PLUGIN_ID];
+        changed = true;
+    }
+    if (changed) {
+        let out = JSON.stringify(pkg, null, 2) + "\n";
+        if (raw.includes("\r\n")) out = out.replace(/\n/g, "\r\n");
+        fsMod.writeFileSync(pkgPath, out, "utf8");
+    }
+    return { changed, packageJsonPath: pkgPath };
+}
+
+/** 安装/更新极简 DSH Web 双链增强 profile 插件（写文件 + node_modules 链接 + package.json 依赖 + cordis.patch.yml 条目）。 */
 function installDshWikilinkPlugin(profileDir, vaultRoot, vaultName) {
     const fsMod = require("fs");
     const pathMod = require("path");
@@ -9119,7 +9149,9 @@ function installDshWikilinkPlugin(profileDir, vaultRoot, vaultName) {
     try { patchText = fsMod.readFileSync(patchPath, "utf8"); } catch (_e) { patchText = ""; }
     const nextPatch = patchCordisWikilink(patchText, true);
     if (nextPatch !== patchText) fsMod.writeFileSync(patchPath, nextPatch, "utf8");
-    return { ok: true, dir: pluginDir, patchPath };
+    let dep = { changed: false, packageJsonPath: pathMod.join(profileDir, "package.json") };
+    try { dep = updateProfileWikilinkDependency(profileDir, true); } catch (_e) { /* 依赖声明失败不阻塞主流程 */ }
+    return { ok: true, dir: pluginDir, patchPath, packageJsonPath: dep.packageJsonPath, depsChanged: dep.changed };
 }
 
 /** 卸载极简 DSH Web 双链增强 profile 插件（删文件/链接/patch 条目）。 */
@@ -9141,7 +9173,9 @@ function uninstallDshWikilinkPlugin(profileDir) {
         const nextPatch = patchCordisWikilink(patchText, false);
         if (nextPatch !== patchText) fsMod.writeFileSync(patchPath, nextPatch, "utf8");
     } catch (_e) { /* patch 不存在 */ }
-    return { ok: true, patchPath };
+    let depChanged = false;
+    try { depChanged = updateProfileWikilinkDependency(profileDir, false).changed; } catch (_e) { /* ignore */ }
+    return { ok: true, patchPath, depsChanged: depChanged };
 }
 
 class DshNativePlugin extends Plugin {
@@ -9196,21 +9230,38 @@ class DshNativePlugin extends Plugin {
         else void this.resolveActiveInstance().then(() => this.detectAndConnect());
     }
 
-    setupDshWebWikilink() {
+    async setupDshWebWikilink() {
         try {
             const profileDir = path.join(os.homedir(), ".dsh", "profiles", "web");
             const vaultRoot = this.app && this.app.vault && this.app.vault.adapter ? this.app.vault.adapter.basePath : "";
             const vaultName = this.app && this.app.vault && this.app.vault.getName ? this.app.vault.getName() : path.basename(vaultRoot || "");
-            return installDshWikilinkPlugin(profileDir, vaultRoot, vaultName);
+            const r = installDshWikilinkPlugin(profileDir, vaultRoot, vaultName);
+            if (!r.ok) return r;
+            // 若 profile 的 package.json/锁文件尚未包含依赖声明，执行一次 pnpm install 让 lockfile 与 node_modules 同步
+            let lockText = "";
+            try { lockText = fs.readFileSync(path.join(profileDir, "pnpm-lock.yaml"), "utf8"); } catch (_e) { lockText = ""; }
+            const needInstall = !!r.depsChanged || (fs.existsSync(path.join(profileDir, "package.json")) && !lockText.includes(DSH_WIKILINK_PLUGIN_ID));
+            if (needInstall && hasBin("pnpm")) {
+                const pr = await spawnStep("pnpm", ["install", "--prefer-offline"], { cwd: profileDir, timeout: INSTALL_TIMEOUT_MS, shell: process.platform === "win32" });
+                if (!pr.ok) {
+                    return { ...r, ok: true, warning: "插件已写入且依赖已声明，但 pnpm install 失败，已回退本地链接：" + String(pr.err || pr.out || "").slice(0, 300) };
+                }
+                r.depsInstalled = true;
+            }
+            return r;
         } catch (e) {
             return { ok: false, message: e && e.message ? e.message : String(e) };
         }
     }
 
-    teardownDshWebWikilink() {
+    async teardownDshWebWikilink() {
         try {
             const profileDir = path.join(os.homedir(), ".dsh", "profiles", "web");
-            return uninstallDshWikilinkPlugin(profileDir);
+            const r = uninstallDshWikilinkPlugin(profileDir);
+            if (hasBin("pnpm") && fs.existsSync(path.join(profileDir, "package.json"))) {
+                await spawnStep("pnpm", ["install", "--prefer-offline"], { cwd: profileDir, timeout: INSTALL_TIMEOUT_MS, shell: process.platform === "win32" });
+            }
+            return r;
         } catch (e) {
             return { ok: false, message: e && e.message ? e.message : String(e) };
         }
@@ -9301,7 +9352,7 @@ class DshNativePlugin extends Plugin {
         this.addSettingTab(new DshNativeSettingTab(this.app, this));
 
         // 已启用 DSH Web 双链增强：每次加载同步最新 index.mjs / config.json（vault 路径或笔记列表变化）
-        if (this.settings.dshWebWikilink) { try { this.setupDshWebWikilink(); } catch (_e) { /* 非致命 */ } }
+        if (this.settings.dshWebWikilink) { void this.setupDshWebWikilink(); }
 
         // 笔记编辑器选区右键 → 引用到 DSH 输入框（只注入位置行：文件 + 行:列 + 字数，不含原文，由 DSH 自行读取）
         try {
